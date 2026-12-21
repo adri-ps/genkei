@@ -1,8 +1,13 @@
+import unicodedata
 import xml.etree.ElementTree as ET
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Self
+
+
+def _normalize(text: str) -> str:
+    return unicodedata.normalize("NFKC", text)
 
 
 @dataclass(frozen=True, slots=True)
@@ -23,7 +28,7 @@ class Dictionary:
         temp: dict[str, list[Entry]] = {}
         for entry in entries:
             # Avoid indexing the same entry twice if kanji and reading match
-            for key in set((*entry.kanji, *entry.readings)):
+            for key in {_normalize(k) for k in (*entry.kanji, *entry.readings)}:
                 temp.setdefault(key, []).append(entry)
         self._index: dict[str, tuple[Entry, ...]] = {
             key: tuple(items) for key, items in temp.items()
@@ -34,7 +39,7 @@ class Dictionary:
         return cls(parse_jmdict(path))
 
     def lookup(self, term: str) -> tuple[Entry, ...]:
-        return self._index.get(term, ())
+        return self._index.get(_normalize(term), ())
 
 
 def parse_jmdict(path: Path) -> Iterator[Entry]:

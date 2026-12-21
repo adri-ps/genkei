@@ -122,3 +122,45 @@ def test_parse_jmdict_raises_on_missing_ent_seq(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match="ent_seq"):
         list(parse_jmdict(broken_xml))
+
+
+# Unicode normalization tests
+
+
+@pytest.mark.parametrize(
+    ("query", "expected_id"),
+    [
+        ("食べる", "1358280"),
+        ("食へ\u3099る", "1358280"),  # NFD decomposed dakuten in kanji+kana
+        ("たへ\u3099る", "1358280"),  # NFD decomposed dakuten in reading
+    ],
+)
+def test_lookup_normalizes_unicode(
+    sample_dictionary: Dictionary,
+    query: str,
+    expected_id: str,
+) -> None:
+    entries = sample_dictionary.lookup(query)
+    assert [entry.id for entry in entries] == [expected_id]
+
+
+def test_lookup_normalizes_halfwidth_katakana_and_fullwidth_ascii() -> None:
+    ramen = Entry(
+        id="1",
+        kanji=(),
+        readings=("ラーメン",),
+        pos=("noun",),
+        glosses=("ramen",),
+    )
+    pc = Entry(
+        id="2",
+        kanji=("ＰＣ",),
+        readings=("ピーシー",),
+        pos=("noun",),
+        glosses=("personal computer",),
+    )
+    dictionary = Dictionary([ramen, pc])
+
+    assert dictionary.lookup("ﾗｰﾒﾝ") == (ramen,)
+    assert dictionary.lookup("PC") == (pc,)
+    assert dictionary.lookup("ＰＣ") == (pc,)
