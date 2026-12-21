@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE JMdict [
+<!ENTITY n "noun (common) (futsuumeishi)">
+<!ENTITY v1 "Ichidan verb">
+<!ENTITY v5r "Godan verb with 'ru' ending">
+<!ENTITY v5k-s "Godan verb - Iku/Yuku special class">
+<!ENTITY vk "Kuru verb - special class">
+<!ENTITY vs-i "suru verb - included">
+]>
+<JMdict>
+  <entry>
+    <ent_seq>1358280</ent_seq>
+    <k_ele><keb>食べる</keb></k_ele>
+    <r_ele><reb>たべる</reb></r_ele>
+    <sense>
+      <pos>&v1;</pos>
+      <gloss>to eat</gloss>
+    </sense>
+  </entry>
+  <entry>
+    <ent_seq>1236150</ent_seq>
+    <k_ele><keb>橋</keb></k_ele>
+    <r_ele><reb>はし</reb></r_ele>
+    <sense>
+      <pos>&n;</pos>
+      <gloss>bridge</gloss>
+    </sense>
+  </entry>
+  <entry>
+    <ent_seq>1474630</ent_seq>
+    <k_ele><keb>箸</keb></k_ele>
+    <r_ele><reb>はし</reb></r_ele>
+    <sense>
+      <pos>&n;</pos>
+      <gloss>chopsticks</gloss>
+    </sense>
+  </entry>
+  <entry>
+    <ent_seq>1423310</ent_seq>
+    <k_ele><keb>着る</keb></k_ele>
+    <r_ele><reb>きる</reb></r_ele>
+    <sense>
+      <pos>&v1;</pos>
+      <gloss>to wear (in modern Japanese, from the shoulders down)</gloss>
+      <gloss>to put on</gloss>
+    </sense>
+  </entry>
+  <entry>
+    <ent_seq>1383880</ent_seq>
+    <k_ele><keb>切る</keb></k_ele>
+    <r_ele><reb>きる</reb></r_ele>
+    <sense>
+      <pos>&v5r;</pos>
+      <gloss>to cut</gloss>
+      <gloss>to cut through</gloss>
+    </sense>
+    <sense>
+      <pos>&v5r;</pos>
+      <gloss>to disconnect</gloss>
+    </sense>
+  </entry>
+  <entry>
+    <ent_seq>1578850</ent_seq>
+    <k_ele><keb>行く</keb></k_ele>
+    <k_ele><keb>往く</keb></k_ele>
+    <r_ele><reb>いく</reb></r_ele>
+    <r_ele><reb>ゆく</reb></r_ele>
+    <sense>
+      <pos>&v5k-s;</pos>
+      <gloss>to go</gloss>
+    </sense>
+  </entry>
+  <entry>
+    <ent_seq>1547720</ent_seq>
+    <k_ele><keb>来る</keb></k_ele>
+    <r_ele><reb>くる</reb></r_ele>
+    <sense>
+      <pos>&vk;</pos>
+      <gloss>to come</gloss>
+    </sense>
+  </entry>
+  <entry>
+    <ent_seq>1157170</ent_seq>
+    <r_ele><reb>する</reb></r_ele>
+    <sense>
+      <pos>&vs-i;</pos>
+      <gloss>to do</gloss>
+    </sense>
+  </entry>
+</JMdict>
