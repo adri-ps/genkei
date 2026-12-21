@@ -1,0 +1,65 @@
+import argparse
+import sys
+from collections.abc import Sequence
+from pathlib import Path
+
+from genkei.dictionary import Dictionary, Entry
+
+DEFAULT_DICT_PATH = Path("data/JMdict_e")
+
+
+def format_entry(entry: Entry) -> str:
+    readings = ", ".join(entry.readings)
+    header = f"{', '.join(entry.kanji)} [{readings}]" if entry.kanji else readings
+    pos = "; ".join(entry.pos)
+    glosses = "; ".join(entry.glosses)
+    return f"{header}\n  pos: {pos}\n  gloss: {glosses}"
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="genkei",
+        description="Offline Japanese dictionary lookup and deinflection engine.",
+    )
+    subparsers = parser.add_subparsers(dest="command", required=True)
+
+    lookup_parser = subparsers.add_parser(
+        "lookup",
+        help="Look up an exact term in JMdict.",
+    )
+    lookup_parser.add_argument(
+        "term",
+        help="Japanese term (kanji or kana) to look up.",
+    )
+    lookup_parser.add_argument(
+        "-d",
+        "--dict",
+        dest="dict_path",
+        type=Path,
+        default=DEFAULT_DICT_PATH,
+        help=f"Path to JMdict XML file (default: {DEFAULT_DICT_PATH}).",
+    )
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+
+    if args.command == "lookup":
+        dict_path: Path = args.dict_path
+        term: str = args.term
+
+        if not dict_path.is_file():
+            print(f"Error: dictionary file not found: {dict_path}", file=sys.stderr)
+            return 2
+
+        dictionary = Dictionary.from_jmdict(dict_path)
+        entries = dictionary.lookup(term)
+        if not entries:
+            print(f"No entries found for '{term}'.", file=sys.stderr)
+            return 1
+
+        print("\n\n".join(format_entry(entry) for entry in entries))
+        return 0
+
+    return 2
