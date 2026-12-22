@@ -6,6 +6,14 @@
 <!ENTITY v5k-s "Godan verb - Iku/Yuku special class">
 <!ENTITY vk "Kuru verb - special class">
 <!ENTITY vs-i "suru verb - included">
+<!ENTITY adj-i "adjective (keiyoushi)">
+<!ENTITY v5k "Godan verb with 'ku' ending">
+<!ENTITY v5m "Godan verb with 'mu' ending">
+<!ENTITY v5s "Godan verb with 'su' ending">
+<!ENTITY v5t "Godan verb with 'tsu' ending">
+<!ENTITY v5u "Godan verb with 'u' ending">
+<!ENTITY vs "noun or participle which takes the aux. verb suru">
+<!ENTITY vt "transitive verb">
 ]>
 <JMdict>
   <entry>
@@ -14,6 +22,7 @@
     <r_ele><reb>たべる</reb></r_ele>
     <sense>
       <pos>&v1;</pos>
+      <pos>&vt;</pos>
       <gloss>to eat</gloss>
     </sense>
   </entry>
@@ -85,6 +94,77 @@
     <sense>
       <pos>&vs-i;</pos>
       <gloss>to do</gloss>
+    </sense>
+  </entry>
+  <entry>
+    <ent_seq>1289400</ent_seq>
+    <k_ele><keb>高い</keb></k_ele>
+    <r_ele><reb>たかい</reb></r_ele>
+    <sense>
+      <pos>&adj-i;</pos>
+      <gloss>high</gloss>
+      <gloss>expensive</gloss>
+    </sense>
+  </entry>
+  <entry>
+    <ent_seq>1512710</ent_seq>
+    <k_ele><keb>勉強</keb></k_ele>
+    <r_ele><reb>べんきょう</reb></r_ele>
+    <sense>
+      <pos>&n;</pos>
+      <pos>&vs;</pos>
+      <gloss>study</gloss>
+    </sense>
+  </entry>
+  <entry>
+    <ent_seq>1351280</ent_seq>
+    <k_ele><keb>書く</keb></k_ele>
+    <r_ele><reb>かく</reb></r_ele>
+    <sense>
+      <pos>&v5k;</pos>
+      <pos>&vt;</pos>
+      <gloss>to write</gloss>
+    </sense>
+  </entry>
+  <entry>
+    <ent_seq>1579260</ent_seq>
+    <k_ele><keb>話す</keb></k_ele>
+    <r_ele><reb>はなす</reb></r_ele>
+    <sense>
+      <pos>&v5s;</pos>
+      <pos>&vt;</pos>
+      <gloss>to talk</gloss>
+      <gloss>to speak</gloss>
+    </sense>
+  </entry>
+  <entry>
+    <ent_seq>1409150</ent_seq>
+    <k_ele><keb>待つ</keb></k_ele>
+    <r_ele><reb>まつ</reb></r_ele>
+    <sense>
+      <pos>&v5t;</pos>
+      <pos>&vt;</pos>
+      <gloss>to wait</gloss>
+    </sense>
+  </entry>
+  <entry>
+    <ent_seq>1459400</ent_seq>
+    <k_ele><keb>読む</keb></k_ele>
+    <r_ele><reb>よむ</reb></r_ele>
+    <sense>
+      <pos>&v5m;</pos>
+      <pos>&vt;</pos>
+      <gloss>to read</gloss>
+    </sense>
+  </entry>
+  <entry>
+    <ent_seq>1474270</ent_seq>
+    <k_ele><keb>買う</keb></k_ele>
+    <r_ele><reb>かう</reb></r_ele>
+    <sense>
+      <pos>&v5u;</pos>
+      <pos>&vt;</pos>
+      <gloss>to buy</gloss>
     </sense>
   </entry>
 </JMdict>

@@ -58,13 +58,6 @@ def test_duplicate_key_in_same_entry_is_indexed_once() -> None:
 
 # JMdict XML parsing and loading tests
 
-SAMPLE_XML = Path(__file__).parent / "fixtures" / "jmdict_sample.xml"
-
-
-@pytest.fixture(scope="module")
-def sample_dictionary() -> Dictionary:
-    return Dictionary.from_jmdict(SAMPLE_XML)
-
 
 def test_from_jmdict_extracts_fields_and_maps_pos_entity_codes(
     sample_dictionary: Dictionary,
@@ -74,7 +67,7 @@ def test_from_jmdict_extracts_fields_and_maps_pos_entity_codes(
             id="1358280",
             kanji=("食べる",),
             readings=("たべる",),
-            pos=("v1",),
+            pos=("v1", "vt"),
             glosses=("to eat",),
         ),
     )
