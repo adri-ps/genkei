@@ -33,6 +33,7 @@ select = ["E", "F", "I", "UP", "B"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+addopts = ["-ra", "--strict-markers"]
 markers = [
-    "slow: tests that require the full JMdict_e file",
+    "slow: integration tests that require the full local JMdict_e file",
 ]

@@ -49,11 +49,18 @@ def main(argv: Sequence[str] | None = None) -> int:
         dict_path: Path = args.dict_path
         term: str = args.term
 
-        if not dict_path.is_file():
+        try:
+            dictionary = Dictionary.from_jmdict(dict_path)
+        except FileNotFoundError:
             print(f"Error: dictionary file not found: {dict_path}", file=sys.stderr)
             return 2
+        except (OSError, ValueError) as exc:
+            print(
+                f"Error: failed to load dictionary '{dict_path}': {exc}",
+                file=sys.stderr,
+            )
+            return 2
 
-        dictionary = Dictionary.from_jmdict(dict_path)
         entries = dictionary.lookup(term)
         if not entries:
             print(f"No entries found for '{term}'.", file=sys.stderr)
@@ -62,4 +69,5 @@ def main(argv: Sequence[str] | None = None) -> int:
         print("\n\n".join(format_entry(entry) for entry in entries))
         return 0
 
-    return 2
+    msg = f"Unhandled command: {args.command!r}"
+    raise AssertionError(msg)

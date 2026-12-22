@@ -50,13 +50,13 @@ def test_real_jmdict_satisfies_parser_invariants() -> None:
     assert has_multiple_glosses
 
 
-def test_real_jmdict_expands_entities_and_indexes_entries(
+def test_real_jmdict_maps_pos_entity_codes_and_indexes_entries(
     real_dictionary: Dictionary,
 ) -> None:
     (taberu,) = real_dictionary.lookup("食べる")
     assert taberu.id == "1358280"
     assert "たべる" in taberu.readings
-    assert "Ichidan verb" in taberu.pos
+    assert "v1" in taberu.pos
     assert "to eat" in taberu.glosses
 
     assert len(real_dictionary.lookup("はし")) >= 2
