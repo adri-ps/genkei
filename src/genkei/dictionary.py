@@ -45,17 +45,21 @@ class Dictionary:
 
 def parse_jmdict(path: Path) -> Iterator[Entry]:
     """Stream Entry objects from a JMdict XML file with constant XML memory."""
-    entity_codes = _parse_dtd_entities(path)
-    context = ET.iterparse(path, events=("start", "end"))
-    # Capture root via "start" so we can clear it after each entry and
-    # prevent ElementTree from retaining empty entry shells in RAM.
-    _, root = next(context)
+    try:
+        entity_codes = _parse_dtd_entities(path)
+        context = ET.iterparse(path, events=("start", "end"))
+        # Capture root via "start" so we can clear it after each entry and
+        # prevent ElementTree from retaining empty entry shells in RAM.
+        _, root = next(context)
 
-    for event, elem in context:
-        if event == "end" and elem.tag == "entry":
-            yield _parse_jmdict_entry(elem, entity_codes)
-            elem.clear()
-            root.clear()
+        for event, elem in context:
+            if event == "end" and elem.tag == "entry":
+                yield _parse_jmdict_entry(elem, entity_codes)
+                elem.clear()
+                root.clear()
+    except (ET.ParseError, expat.ExpatError) as exc:
+        msg = f"Invalid JMdict XML: {exc}"
+        raise ValueError(msg) from exc
 
 
 def _parse_jmdict_entry(elem: ET.Element, entity_codes: dict[str, str]) -> Entry:

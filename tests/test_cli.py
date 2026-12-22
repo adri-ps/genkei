@@ -46,3 +46,18 @@ def test_cli_lookup_missing_dict_returns_2(
     assert exit_code == 2
     assert captured.out == ""
     assert "not found" in captured.err
+
+
+def test_cli_lookup_invalid_dict_returns_2(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    invalid = tmp_path / "not_xml.gz"
+    invalid.write_bytes(b"\x1f\x8bnot valid xml")
+
+    exit_code = main(["lookup", "食べる", "--dict", str(invalid)])
+    captured = capsys.readouterr()
+
+    assert exit_code == 2
+    assert captured.out == ""
+    assert "failed to load dictionary" in captured.err
