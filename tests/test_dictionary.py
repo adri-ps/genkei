@@ -155,6 +155,13 @@ def test_from_jmdict_indexes_homophones(sample_dictionary: Dictionary) -> None:
             "missing a valid gloss",
             id="missing-gloss",
         ),
+        pytest.param(
+            "<entry><ent_seq>1</ent_seq><r_ele><reb>たべる</reb></r_ele>"
+            '<sense><pos>&v1;</pos><gloss xml:lang="fre"'
+            ">manger</gloss></sense></entry>",
+            "missing a valid gloss",
+            id="only-non-english-gloss",
+        ),
     ],
 )
 def test_parse_jmdict_rejects_invalid_entry_fields(
@@ -174,9 +181,33 @@ def test_parse_jmdict_rejects_invalid_entry_fields(
         list(parse_jmdict(xml_path))
 
 
+def test_parse_jmdict_keeps_only_english_glosses(tmp_path: Path) -> None:
+    xml_path = tmp_path / "multilingual.xml"
+    xml_path.write_text(
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<!DOCTYPE JMdict [<!ENTITY v1 "Ichidan verb">]>\n'
+        "<JMdict><entry>"
+        "<ent_seq>1358280</ent_seq>"
+        "<k_ele><keb>食べる</keb></k_ele>"
+        "<r_ele><reb>たべる</reb></r_ele>"
+        "<sense>"
+        "<pos>&v1;</pos>"
+        "<gloss>to eat</gloss>"
+        '<gloss xml:lang="eng">to live on</gloss>'
+        '<gloss xml:lang="fre">manger</gloss>'
+        '<gloss xml:lang="ger">essen</gloss>'
+        "</sense>"
+        "</entry></JMdict>\n",
+        encoding="utf-8",
+    )
+
+    entries = list(parse_jmdict(xml_path))
+
+    assert len(entries) == 1
+    assert entries[0].glosses == ("to eat", "to live on")
+
+
 # Unicode normalization tests
-
-
 @pytest.mark.parametrize(
     ("query", "expected_id"),
     [

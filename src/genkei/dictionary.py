@@ -6,6 +6,8 @@ from pathlib import Path
 from typing import Self
 from xml.parsers import expat
 
+_XML_LANG = "{http://www.w3.org/XML/1998/namespace}lang"
+
 
 def _normalize(text: str) -> str:
     return unicodedata.normalize("NFKC", text)
@@ -44,7 +46,8 @@ class Dictionary:
 
 
 def parse_jmdict(path: Path) -> Iterator[Entry]:
-    """Stream Entry objects from a JMdict XML file with constant XML memory."""
+    """Stream Entry objects from a JMdict XML file with constant XML memory.
+    Only keeps english gloss."""
     try:
         entity_codes = _parse_dtd_entities(path)
         context = ET.iterparse(path, events=("start", "end"))
@@ -118,13 +121,19 @@ def _parse_jmdict_entry(elem: ET.Element, entity_codes: dict[str, str]) -> Entry
         pos_codes.append(code)
     # Deduplicate while preserving XML order
     pos = tuple(dict.fromkeys(pos_codes))
-    glosses = _extract_non_empty_texts(
-        elem,
-        "sense/gloss",
-        ent_seq=ent_seq,
-        field="gloss",
-        required=True,
-    )
+    gloss_values: list[str] = []
+    for gloss in elem.findall("sense/gloss"):
+        if gloss.attrib.get(_XML_LANG, "eng") != "eng":
+            continue
+        if gloss.text is not None and gloss.text.strip():
+            gloss_values.append(gloss.text)
+        else:
+            msg = f"JMdict entry {ent_seq} has an empty gloss"
+            raise ValueError(msg)
+    if not gloss_values:
+        msg = f"JMdict entry {ent_seq} is missing a valid gloss"
+        raise ValueError(msg)
+    glosses = tuple(gloss_values)
     return Entry(
         id=ent_seq,
         kanji=kanji,
