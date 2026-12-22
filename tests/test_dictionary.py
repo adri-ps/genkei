@@ -208,28 +208,113 @@ def test_parse_jmdict_keeps_only_english_glosses(tmp_path: Path) -> None:
 
 
 # Unicode normalization tests
+
+
 @pytest.mark.parametrize(
-    ("query", "expected_id"),
+    ("kanji", "readings", "query"),
     [
-        ("食べる", "1358280"),
-        ("食へ\u3099る", "1358280"),  # NFD decomposed dakuten in kanji+kana
-        ("たへ\u3099る", "1358280"),  # NFD decomposed dakuten in reading
+        pytest.param(
+            ("食べる",),
+            ("たべる",),
+            "食べる",
+            id="already-normalized",
+        ),
+        pytest.param(
+            ("食べる",),
+            ("たべる",),
+            "食へ\u3099る",
+            id="nfd-decomposed-dakuten-kanji",
+        ),
+        pytest.param(
+            ("食べる",),
+            ("たべる",),
+            "たへ\u3099る",
+            id="nfd-decomposed-dakuten-reading",
+        ),
+        pytest.param(
+            (),
+            ("ギンコウ",),
+            "ｷﾞﾝｺｳ",
+            id="half-width-kana-with-dakuten",
+        ),
+        pytest.param(
+            (),
+            ("キロ",),
+            "㌔",
+            id="length-changing-compat-char",
+        ),
+        pytest.param(
+            ("ＰＣ",),
+            ("ピーシー",),
+            "PC",
+            id="full-width-latin-indexed-entry",
+        ),
+        pytest.param(
+            ("PC",),
+            ("ピーシー",),
+            "ＰＣ",
+            id="full-width-latin-query",
+        ),
     ],
 )
-def test_lookup_normalizes_unicode(
-    sample_dictionary: Dictionary,
+def test_lookup_normalizes_unicode_nfkc(
+    kanji: tuple[str, ...],
+    readings: tuple[str, ...],
     query: str,
-    expected_id: str,
 ) -> None:
-    entries = sample_dictionary.lookup(query)
-    assert [entry.id for entry in entries] == [expected_id]
+    entry = make_entry(entry_id="1", kanji=kanji, readings=readings)
+    dictionary = Dictionary([entry])
+
+    assert dictionary.lookup(query) == (entry,)
 
 
-def test_lookup_normalizes_halfwidth_katakana_and_fullwidth_ascii() -> None:
-    ramen = make_entry(entry_id="1", readings=("ラーメン",))
-    pc = make_entry(entry_id="2", kanji=("ＰＣ",), readings=("ピーシー",))
-    dictionary = Dictionary([ramen, pc])
+@pytest.mark.parametrize(
+    ("kanji", "readings", "query"),
+    [
+        pytest.param(
+            (),
+            ("ぎんこう",),
+            "ギンコウ",
+            id="no-kana-folding-katakana",
+        ),
+        pytest.param(
+            (),
+            ("ぎんこう",),
+            "ｷﾞﾝｺｳ",
+            id="no-kana-folding-half-width-katakana",
+        ),
+        pytest.param(
+            ("ＰＣ",),
+            ("ピーシー",),
+            "pc",
+            id="no-latin-case-folding",
+        ),
+        pytest.param(
+            ("食べる",),
+            ("たべる",),
+            "食べる ",
+            id="no-trailing-whitespace-trim",
+        ),
+        pytest.param(
+            ("食べる",),
+            ("たべる",),
+            " 食べる",
+            id="no-leading-whitespace-trim",
+        ),
+        pytest.param(
+            ("食べる",),
+            ("たべる",),
+            "",
+            id="empty-query",
+        ),
+    ],
+)
+def test_lookup_normalization_policy_boundaries(
+    kanji: tuple[str, ...],
+    readings: tuple[str, ...],
+    query: str,
+) -> None:
+    entry = make_entry(entry_id="1", kanji=kanji, readings=readings)
+    dictionary = Dictionary([entry])
 
-    assert dictionary.lookup("ﾗｰﾒﾝ") == (ramen,)
-    assert dictionary.lookup("PC") == (pc,)
-    assert dictionary.lookup("ＰＣ") == (pc,)
+    assert dictionary.lookup(query) == ()

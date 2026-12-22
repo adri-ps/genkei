@@ -41,6 +41,15 @@ class Dictionary:
     def from_jmdict(cls, path: Path) -> Self:
         return cls(parse_jmdict(path))
 
+    """
+    Normalization policy:
+        Indexed forms and lookup queries are normalized strictly with Unicode
+        NFKC (unifying full-width/half-width forms, NFD combining marks, and
+        compatibility characters). Lookup is exact otherwise: it does not
+        perform kana folding (katakana/hiragana), Latin case folding, or
+        whitespace trimming.
+    """
+
     def lookup(self, term: str) -> tuple[Entry, ...]:
         return self._index.get(_normalize(term), ())
 
