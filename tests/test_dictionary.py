@@ -70,7 +70,7 @@ def sample_dictionary() -> Dictionary:
     return Dictionary.from_jmdict(SAMPLE_XML)
 
 
-def test_from_jmdict_extracts_fields_and_expands_entities(
+def test_from_jmdict_extracts_fields_and_maps_pos_entity_codes(
     sample_dictionary: Dictionary,
 ) -> None:
     assert sample_dictionary.lookup("食べる") == (
@@ -78,7 +78,7 @@ def test_from_jmdict_extracts_fields_and_expands_entities(
             id="1358280",
             kanji=("食べる",),
             readings=("たべる",),
-            pos=("Ichidan verb",),
+            pos=("v1",),
             glosses=("to eat",),
         ),
     )
@@ -89,7 +89,7 @@ def test_from_jmdict_deduplicates_pos_and_collects_multiple_senses(
 ) -> None:
     (kiru,) = sample_dictionary.lookup("切る")
 
-    assert kiru.pos == ("Godan verb with 'ru' ending",)
+    assert kiru.pos == ("v5r",)
     assert kiru.glosses == ("to cut", "to cut through", "to disconnect")
 
 

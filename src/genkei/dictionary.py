@@ -4,6 +4,7 @@ from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Self
+from xml.parsers import expat
 
 
 def _normalize(text: str) -> str:
@@ -44,6 +45,7 @@ class Dictionary:
 
 def parse_jmdict(path: Path) -> Iterator[Entry]:
     """Stream Entry objects from a JMdict XML file with constant XML memory."""
+    entity_codes = _parse_dtd_entities(path)
     context = ET.iterparse(path, events=("start", "end"))
     # Capture root via "start" so we can clear it after each entry and
     # prevent ElementTree from retaining empty entry shells in RAM.
@@ -51,12 +53,12 @@ def parse_jmdict(path: Path) -> Iterator[Entry]:
 
     for event, elem in context:
         if event == "end" and elem.tag == "entry":
-            yield _parse_jmdict_entry(elem)
+            yield _parse_jmdict_entry(elem, entity_codes)
             elem.clear()
             root.clear()
 
 
-def _parse_jmdict_entry(elem: ET.Element) -> Entry:
+def _parse_jmdict_entry(elem: ET.Element, entity_codes: dict[str, str]) -> Entry:
     ent_seq = elem.findtext("ent_seq")
     if not ent_seq:
         msg = "JMdict entry is missing ent_seq"
@@ -66,10 +68,19 @@ def _parse_jmdict_entry(elem: ET.Element) -> Entry:
     readings = tuple(
         reb.text for reb in elem.findall("r_ele/reb") if reb.text is not None
     )
-    pos = tuple(
-        # Deduplicate while preserving XML order
-        dict.fromkeys(p.text for p in elem.findall("sense/pos") if p.text is not None)
-    )
+
+    pos_codes: list[str] = []
+    for p in elem.findall("sense/pos"):
+        if p.text is None:
+            continue
+        code = entity_codes.get(p.text)
+        if code is None:
+            msg = f"Unmapped or ambiguous <pos> value in entry {ent_seq}: {p.text!r}"
+            raise ValueError(msg)
+        pos_codes.append(code)
+    # Deduplicate while preserving XML order
+    pos = tuple(dict.fromkeys(pos_codes))
+
     glosses = tuple(g.text for g in elem.findall("sense/gloss") if g.text is not None)
 
     return Entry(
@@ -79,3 +90,46 @@ def _parse_jmdict_entry(elem: ET.Element) -> Entry:
         pos=pos,
         glosses=glosses,
     )
+
+
+def _parse_dtd_entities(path: Path) -> dict[str, str]:
+    """Extract reverse DTD entity map ({description: code}) from a JMdict XML header."""
+    entities: dict[str, str] = {}
+    collisions: set[str] = set()
+    done = False
+
+    def on_entity_decl(
+        entity_name: str,
+        _is_parameter_entity: int,
+        value: str | None,
+        _base: str | None,
+        _system_id: str | None,
+        _public_id: str | None,
+        _notation_name: str | None,
+    ) -> None:
+        if value is None:
+            return
+        if value in entities and entities[value] != entity_name:
+            collisions.add(value)
+        else:
+            entities[value] = entity_name
+
+    def on_start_element(_name: str, _attrs: dict[str, str]) -> None:
+        nonlocal done
+        done = True
+
+    parser = expat.ParserCreate()
+    parser.EntityDeclHandler = on_entity_decl
+    parser.StartElementHandler = on_start_element
+
+    with path.open("rb") as f:
+        while not done:
+            chunk = f.read(8192)
+            if not chunk:
+                break
+            parser.Parse(chunk, False)
+
+    for value in collisions:
+        entities.pop(value, None)
+
+    return entities

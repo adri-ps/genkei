@@ -13,7 +13,7 @@ def test_cli_lookup_prints_matching_entry(capsys: pytest.CaptureFixture[str]) ->
 
     assert exit_code == 0
     assert "食べる [たべる]" in captured.out
-    assert "Ichidan verb" in captured.out
+    assert "v1" in captured.out
     assert "to eat" in captured.out
     assert captured.err == ""
 
