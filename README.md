@@ -73,7 +73,11 @@ src/genkei/
 
 ## Benchmarks
 
-Benchmarks (lookup latency, sentence segmentation throughput, and memory footprint) will be added in Milestone 4 once the deinflector and segmenter are complete, along with the JMdict snapshot date and SHA-256 digest used for measurement.
+Measured locally against the full `JMdict_e` XML (~214k entries) for a single cold CLI lookup (`genkei lookup 食べる`), including process startup, XML parsing, and index construction. This serves as the baseline for future startup and indexing optimizations.
+
+| Milestone | Backend | Cold lookup time | Peak RSS | Notes |
+| --- | --- | --- | --- | --- |
+| **M1 (baseline)** | Streaming `ElementTree` XML → in-memory `dict` | ~3.95 s | ~268 MB | Reparses `JMdict_e` XML on every CLI invocation |
 
 ## Development
 
