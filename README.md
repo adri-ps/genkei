@@ -22,7 +22,7 @@ JMdict is not bundled in this repository. Download the English-only edition (`JM
 ```bash
 uv sync
 mkdir -p data
-curl -fL [http://ftp.edrdg.org/pub/Nihongo/JMdict_e.gz](http://ftp.edrdg.org/pub/Nihongo/JMdict_e.gz) -o data/JMdict_e.gz
+curl -fL http://ftp.edrdg.org/pub/Nihongo/JMdict_e.gz -o data/JMdict_e.gz
 gunzip data/JMdict_e.gz
 ```
 
@@ -60,6 +60,15 @@ src/genkei/
 ├── deinflector.py  # (Planned — M2) Graph-based BFS deinflection engine
 └── scanner.py      # (Planned — M3) Greedy baseline & heuristic mini-Viterbi segmenter
 ```
+
+## Scope & Known Limitations
+
+`Entry` intentionally keeps only the JMdict fields needed for exact lookup and morphological analysis, favoring a compact, immutable model over full dictionary fidelity:
+
+- **Flattened senses:** Glosses and POS codes are merged at the entry level rather than grouped per `<sense>`. Lookup and deinflection remain simple, at the cost of dense single-line `gloss:` output in the CLI for polysemous words (e.g., `掛ける`). Grouping per sense later will need to account for JMdict's `<pos>` inheritance rule (a sense without `<pos>` inherits from the preceding one).
+- **No reading–kanji restrictions:** `re_restr` and `re_nokanji` links are dropped, so the CLI header lists all kanji and readings together without specifying which pairings are valid (e.g., `ＣＤプレーヤー` / `シーディープレーヤー`). Direct lookups on either form still resolve to the right entry.
+- **Unmarked search-only forms (`sK`):** Search-only kanji variants are indexed so non-standard spellings remain searchable, though the CLI currently displays them alongside regular spellings without distinguishing them.
+- **Priority tags deferred to M3:** `ke_pri` and `re_pri` markers are not yet extracted, so lookups return entries in dictionary order. Extracting them is planned for Milestone 3 to rank homophones (e.g., `こう`) and score paths in the mini-Viterbi segmenter.
 
 ## Benchmarks
 
