@@ -31,7 +31,9 @@ class Dictionary:
         temp: dict[str, list[Entry]] = {}
         for entry in entries:
             # Avoid indexing the same entry twice if kanji and reading match
-            for key in {_normalize(k) for k in (*entry.kanji, *entry.readings)}:
+            for key in dict.fromkeys(
+                _normalize(k) for k in (*entry.kanji, *entry.readings)
+            ):
                 temp.setdefault(key, []).append(entry)
         self._index: dict[str, tuple[Entry, ...]] = {
             key: tuple(items) for key, items in temp.items()
