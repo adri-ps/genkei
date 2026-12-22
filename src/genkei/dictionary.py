@@ -62,31 +62,69 @@ def parse_jmdict(path: Path) -> Iterator[Entry]:
         raise ValueError(msg) from exc
 
 
+def _extract_non_empty_texts(
+    elem: ET.Element,
+    path: str,
+    *,
+    ent_seq: str,
+    field: str,
+    required: bool = False,
+) -> tuple[str, ...]:
+    values: list[str] = []
+    for e in elem.findall(path):
+        if e.text is not None and e.text.strip():
+            values.append(e.text)
+        else:
+            msg = f"JMdict entry {ent_seq} has an empty {field}"
+            raise ValueError(msg)
+    if required and not values:
+        msg = f"JMdict entry {ent_seq} is missing a valid {field}"
+        raise ValueError(msg)
+    return tuple(values)
+
+
 def _parse_jmdict_entry(elem: ET.Element, entity_codes: dict[str, str]) -> Entry:
     ent_seq = elem.findtext("ent_seq")
-    if not ent_seq:
+    if ent_seq is None or not ent_seq.strip():
         msg = "JMdict entry is missing ent_seq"
         raise ValueError(msg)
-
-    kanji = tuple(keb.text for keb in elem.findall("k_ele/keb") if keb.text is not None)
-    readings = tuple(
-        reb.text for reb in elem.findall("r_ele/reb") if reb.text is not None
+    kanji = _extract_non_empty_texts(
+        elem,
+        "k_ele/keb",
+        ent_seq=ent_seq,
+        field="kanji",
+        required=False,
     )
-
+    readings = _extract_non_empty_texts(
+        elem,
+        "r_ele/reb",
+        ent_seq=ent_seq,
+        field="reading",
+        required=True,
+    )
+    raw_pos = _extract_non_empty_texts(
+        elem,
+        "sense/pos",
+        ent_seq=ent_seq,
+        field="pos",
+        required=True,
+    )
     pos_codes: list[str] = []
-    for p in elem.findall("sense/pos"):
-        if p.text is None:
-            continue
-        code = entity_codes.get(p.text)
+    for pos_text in raw_pos:
+        code = entity_codes.get(pos_text)
         if code is None:
-            msg = f"Unmapped or ambiguous <pos> value in entry {ent_seq}: {p.text!r}"
+            msg = f"Unmapped or ambiguous <pos> value in entry {ent_seq}: {pos_text!r}"
             raise ValueError(msg)
         pos_codes.append(code)
     # Deduplicate while preserving XML order
     pos = tuple(dict.fromkeys(pos_codes))
-
-    glosses = tuple(g.text for g in elem.findall("sense/gloss") if g.text is not None)
-
+    glosses = _extract_non_empty_texts(
+        elem,
+        "sense/gloss",
+        ent_seq=ent_seq,
+        field="gloss",
+        required=True,
+    )
     return Entry(
         id=ent_seq,
         kanji=kanji,

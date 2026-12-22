@@ -109,15 +109,69 @@ def test_from_jmdict_indexes_homophones(sample_dictionary: Dictionary) -> None:
     assert sample_dictionary.lookup("存在しない") == ()
 
 
-def test_parse_jmdict_raises_on_missing_ent_seq(tmp_path: Path) -> None:
-    broken_xml = tmp_path / "broken.xml"
-    broken_xml.write_text(
-        "<JMdict><entry><r_ele><reb>テスト</reb></r_ele></entry></JMdict>",
+@pytest.mark.parametrize(
+    ("entry_xml", "expected_error"),
+    [
+        pytest.param(
+            "<entry><r_ele><reb>たべる</reb></r_ele>"
+            "<sense><pos>&v1;</pos><gloss>to eat</gloss></sense></entry>",
+            "missing ent_seq",
+            id="missing-ent-seq",
+        ),
+        pytest.param(
+            "<entry><ent_seq>   </ent_seq><r_ele><reb>たべる</reb></r_ele>"
+            "<sense><pos>&v1;</pos><gloss>to eat</gloss></sense></entry>",
+            "missing ent_seq",
+            id="whitespace-ent-seq",
+        ),
+        pytest.param(
+            "<entry><ent_seq>1</ent_seq><k_ele><keb/></k_ele>"
+            "<r_ele><reb>たべる</reb></r_ele>"
+            "<sense><pos>&v1;</pos><gloss>to eat</gloss></sense></entry>",
+            "empty kanji",
+            id="empty-keb",
+        ),
+        pytest.param(
+            "<entry><ent_seq>1</ent_seq><r_ele><reb>   </reb></r_ele>"
+            "<sense><pos>&v1;</pos><gloss>to eat</gloss></sense></entry>",
+            "empty reading",
+            id="whitespace-reb",
+        ),
+        pytest.param(
+            "<entry><ent_seq>1</ent_seq><k_ele><keb>食べる</keb></k_ele>"
+            "<sense><pos>&v1;</pos><gloss>to eat</gloss></sense></entry>",
+            "missing a valid reading",
+            id="missing-reading",
+        ),
+        pytest.param(
+            "<entry><ent_seq>1</ent_seq><r_ele><reb>たべる</reb></r_ele>"
+            "<sense><gloss>to eat</gloss></sense></entry>",
+            "missing a valid pos",
+            id="missing-pos",
+        ),
+        pytest.param(
+            "<entry><ent_seq>1</ent_seq><r_ele><reb>たべる</reb></r_ele>"
+            "<sense><pos>&v1;</pos></sense></entry>",
+            "missing a valid gloss",
+            id="missing-gloss",
+        ),
+    ],
+)
+def test_parse_jmdict_rejects_invalid_entry_fields(
+    tmp_path: Path,
+    entry_xml: str,
+    expected_error: str,
+) -> None:
+    xml_path = tmp_path / "invalid.xml"
+    xml_path.write_text(
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<!DOCTYPE JMdict [<!ENTITY v1 "Ichidan verb">]>\n'
+        f"<JMdict>{entry_xml}</JMdict>\n",
         encoding="utf-8",
     )
 
-    with pytest.raises(ValueError, match="ent_seq"):
-        list(parse_jmdict(broken_xml))
+    with pytest.raises(ValueError, match=expected_error):
+        list(parse_jmdict(xml_path))
 
 
 # Unicode normalization tests
