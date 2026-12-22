@@ -4,17 +4,31 @@ import pytest
 
 from genkei.dictionary import Dictionary, Entry, parse_jmdict
 
+# Helper function to create mock entries
+
+
+def make_entry(
+    *,
+    entry_id: str = "1000000",
+    kanji: tuple[str, ...] = (),
+    readings: tuple[str, ...] = (),
+    pos: tuple[str, ...] = ("n",),
+    glosses: tuple[str, ...] = ("dummy",),
+) -> Entry:
+    return Entry(
+        id=entry_id,
+        kanji=kanji,
+        readings=readings,
+        pos=pos,
+        glosses=glosses,
+    )
+
+
 # In-memory Dictionary unit tests
 
 
 def test_lookup_by_kanji_and_reading() -> None:
-    taberu = Entry(
-        id="1358280",
-        kanji=("食べる",),
-        readings=("たべる",),
-        pos=("v1",),
-        glosses=("to eat",),
-    )
+    taberu = make_entry(kanji=("食べる",), readings=("たべる",))
     dictionary = Dictionary([taberu])
 
     assert dictionary.lookup("食べる") == (taberu,)
@@ -22,20 +36,8 @@ def test_lookup_by_kanji_and_reading() -> None:
 
 
 def test_lookup_homophones() -> None:
-    bridge = Entry(
-        id="1236150",
-        kanji=("橋",),
-        readings=("はし",),
-        pos=("n",),
-        glosses=("bridge",),
-    )
-    chopsticks = Entry(
-        id="1474630",
-        kanji=("箸",),
-        readings=("はし",),
-        pos=("n",),
-        glosses=("chopsticks",),
-    )
+    bridge = make_entry(entry_id="1", kanji=("橋",), readings=("はし",))
+    chopsticks = make_entry(entry_id="2", kanji=("箸",), readings=("はし",))
     dictionary = Dictionary([bridge, chopsticks])
 
     assert dictionary.lookup("はし") == (bridge, chopsticks)
@@ -48,13 +50,7 @@ def test_lookup_missing_term_returns_empty_tuple() -> None:
 
 
 def test_duplicate_key_in_same_entry_is_indexed_once() -> None:
-    overlap = Entry(
-        id="9999999",
-        kanji=("はし",),
-        readings=("はし",),
-        pos=("n",),
-        glosses=("test overlap",),
-    )
+    overlap = make_entry(kanji=("はし",), readings=("はし",))
     dictionary = Dictionary([overlap])
 
     assert dictionary.lookup("はし") == (overlap,)
@@ -145,20 +141,8 @@ def test_lookup_normalizes_unicode(
 
 
 def test_lookup_normalizes_halfwidth_katakana_and_fullwidth_ascii() -> None:
-    ramen = Entry(
-        id="1",
-        kanji=(),
-        readings=("ラーメン",),
-        pos=("noun",),
-        glosses=("ramen",),
-    )
-    pc = Entry(
-        id="2",
-        kanji=("ＰＣ",),
-        readings=("ピーシー",),
-        pos=("noun",),
-        glosses=("personal computer",),
-    )
+    ramen = make_entry(entry_id="1", readings=("ラーメン",))
+    pc = make_entry(entry_id="2", kanji=("ＰＣ",), readings=("ピーシー",))
     dictionary = Dictionary([ramen, pc])
 
     assert dictionary.lookup("ﾗｰﾒﾝ") == (ramen,)
