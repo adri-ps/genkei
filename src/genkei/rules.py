@@ -28,6 +28,7 @@ class Rule:
     conditions_out: Condition
     match_suffix: str
     replacement_suffix: str
+    allow_empty_stem: bool = False
 
 
 ICHIDAN_RULES: tuple[Rule, ...] = (
@@ -55,6 +56,15 @@ GODAN_RULES: tuple[Rule, ...] = (
     Rule("te-form", Condition.NONE, Condition.V5K, "いて", "く"),
     Rule("te-form", Condition.NONE, Condition.V5G, "いで", "ぐ"),
     Rule("te-form", Condition.NONE, Condition.V5S, "して", "す"),
+    Rule("negative", Condition.ADJ_I, Condition.V5U, "わない", "う"),
+    Rule("negative", Condition.ADJ_I, Condition.V5T, "たない", "つ"),
+    Rule("negative", Condition.ADJ_I, Condition.V5R, "らない", "る"),
+    Rule("negative", Condition.ADJ_I, Condition.V5M, "まない", "む"),
+    Rule("negative", Condition.ADJ_I, Condition.V5B, "ばない", "ぶ"),
+    Rule("negative", Condition.ADJ_I, Condition.V5N, "なない", "ぬ"),
+    Rule("negative", Condition.ADJ_I, Condition.V5K | Condition.V5K_S, "かない", "く"),
+    Rule("negative", Condition.ADJ_I, Condition.V5G, "がない", "ぐ"),
+    Rule("negative", Condition.ADJ_I, Condition.V5S, "さない", "す"),
     Rule("past", Condition.NONE, Condition.V5K_S, "った", "く"),
     Rule("te-form", Condition.NONE, Condition.V5K_S, "って", "く"),
 )
@@ -62,6 +72,32 @@ GODAN_RULES: tuple[Rule, ...] = (
 ADJ_I_RULES: tuple[Rule, ...] = (
     # i-adjectives (also covers -ない / -たい stems)
     Rule("past", Condition.NONE, Condition.ADJ_I, "かった", "い"),
+    Rule("negative", Condition.ADJ_I, Condition.ADJ_I, "くない", "い"),
+    Rule("te-form", Condition.NONE, Condition.ADJ_I, "くて", "い"),
+    Rule(
+        "past",
+        Condition.NONE,
+        Condition.ADJ_IX,
+        "よかった",
+        "いい",
+        allow_empty_stem=True,
+    ),
+    Rule(
+        "negative",
+        Condition.ADJ_I,
+        Condition.ADJ_IX,
+        "よくない",
+        "いい",
+        allow_empty_stem=True,
+    ),
+    Rule(
+        "te-form",
+        Condition.NONE,
+        Condition.ADJ_IX,
+        "よくて",
+        "いい",
+        allow_empty_stem=True,
+    ),
 )
 
 RULES: tuple[Rule, ...] = ICHIDAN_RULES + GODAN_RULES + ADJ_I_RULES

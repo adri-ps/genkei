@@ -22,11 +22,14 @@ def deinflect(text: str) -> tuple[Candidate, ...]:
         result.append(current)
         for rule in RULES:
             if (
-                current.conditions == Condition.NONE
-                or rule.conditions_in & current.conditions
-            ) and (
-                current.text.endswith(rule.match_suffix)
-                and len(current.text) > len(rule.match_suffix)
+                (
+                    current.conditions == Condition.NONE
+                    or rule.conditions_in & current.conditions
+                )
+                and current.text.endswith(rule.match_suffix)
+                and (
+                    rule.allow_empty_stem or len(current.text) > len(rule.match_suffix)
+                )
             ):
                 replaced_text = (
                     current.text.removesuffix(rule.match_suffix)
