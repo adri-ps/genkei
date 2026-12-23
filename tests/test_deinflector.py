@@ -10,6 +10,15 @@ from genkei.rules import RULES, Condition
         ("食べた", Candidate("食べる", Condition.V1, ("past",))),
         ("食べて", Candidate("食べる", Condition.V1, ("te-form",))),
         ("食べない", Candidate("食べる", Condition.V1, ("negative",))),
+        ("食べます", Candidate("食べる", Condition.V1, ("polite present",))),
+        ("食べました", Candidate("食べる", Condition.V1, ("polite past",))),
+        ("食べません", Candidate("食べる", Condition.V1, ("polite negative present",))),
+        (
+            "食べませんでした",
+            Candidate("食べる", Condition.V1, ("polite negative past",)),
+        ),
+        ("食べましょう", Candidate("食べる", Condition.V1, ("polite volitional",))),
+        ("食べたい", Candidate("食べる", Condition.V1, ("desiderative",))),
     ],
 )
 def test_ichidan_single_step_deinflection(
@@ -73,6 +82,73 @@ def test_godan_negative_deinflection(surface: str, expected: Candidate) -> None:
 
 
 @pytest.mark.parametrize(
+    ("stem", "dictionary_form", "i_row", "condition"),
+    [
+        ("買", "買う", "い", Condition.V5U),
+        ("待", "待つ", "ち", Condition.V5T),
+        ("走", "走る", "り", Condition.V5R),
+        ("読", "読む", "み", Condition.V5M),
+        ("遊", "遊ぶ", "び", Condition.V5B),
+        ("死", "死ぬ", "に", Condition.V5N),
+        ("書", "書く", "き", Condition.V5K | Condition.V5K_S),
+        ("行", "行く", "き", Condition.V5K | Condition.V5K_S),
+        ("泳", "泳ぐ", "ぎ", Condition.V5G),
+        ("話", "話す", "し", Condition.V5S),
+    ],
+)
+@pytest.mark.parametrize(
+    ("polite_suffix", "rule_name"),
+    [
+        ("ます", "polite present"),
+        ("ました", "polite past"),
+        ("ません", "polite negative present"),
+        ("ませんでした", "polite negative past"),
+        ("ましょう", "polite volitional"),
+    ],
+)
+def test_godan_polite_deinflection(
+    stem: str,
+    dictionary_form: str,
+    i_row: str,
+    condition: Condition,
+    polite_suffix: str,
+    rule_name: str,
+) -> None:
+    surface = f"{stem}{i_row}{polite_suffix}"
+    results = deinflect(surface)
+    assert Candidate(dictionary_form, condition, (rule_name,)) in results
+
+
+@pytest.mark.parametrize(
+    ("surface", "expected"),
+    [
+        ("買いたい", Candidate("買う", Condition.V5U, ("desiderative",))),
+        ("待ちたい", Candidate("待つ", Condition.V5T, ("desiderative",))),
+        ("走りたい", Candidate("走る", Condition.V5R, ("desiderative",))),
+        ("読みたい", Candidate("読む", Condition.V5M, ("desiderative",))),
+        ("遊びたい", Candidate("遊ぶ", Condition.V5B, ("desiderative",))),
+        ("死にたい", Candidate("死ぬ", Condition.V5N, ("desiderative",))),
+        (
+            "書きたい",
+            Candidate("書く", Condition.V5K | Condition.V5K_S, ("desiderative",)),
+        ),
+        (
+            "行きたい",
+            Candidate("行く", Condition.V5K | Condition.V5K_S, ("desiderative",)),
+        ),
+        ("泳ぎたい", Candidate("泳ぐ", Condition.V5G, ("desiderative",))),
+        ("話したい", Candidate("話す", Condition.V5S, ("desiderative",))),
+    ],
+)
+def test_godan_desiderative_deinflection(
+    surface: str,
+    expected: Candidate,
+) -> None:
+    results = deinflect(surface)
+    assert expected in results
+
+
+@pytest.mark.parametrize(
     ("surface", "expected"),
     [
         # Regular i-adjectives
@@ -126,6 +202,39 @@ def test_iku_uses_v5k_s_instead_of_v5k() -> None:
             "かっこよくなかった",
             Candidate("かっこいい", Condition.ADJ_IX, ("past", "negative")),
         ),
+        # Desiderative chaining (2-step and 3-step)
+        ("食べたかった", Candidate("食べる", Condition.V1, ("past", "desiderative"))),
+        (
+            "食べたくない",
+            Candidate("食べる", Condition.V1, ("negative", "desiderative")),
+        ),
+        ("食べたくて", Candidate("食べる", Condition.V1, ("te-form", "desiderative"))),
+        (
+            "食べたくなかった",
+            Candidate("食べる", Condition.V1, ("past", "negative", "desiderative")),
+        ),
+        (
+            "食べたくなくて",
+            Candidate("食べる", Condition.V1, ("te-form", "negative", "desiderative")),
+        ),
+        ("買いたかった", Candidate("買う", Condition.V5U, ("past", "desiderative"))),
+        (
+            "買いたくない",
+            Candidate("買う", Condition.V5U, ("negative", "desiderative")),
+        ),
+        ("買いたくて", Candidate("買う", Condition.V5U, ("te-form", "desiderative"))),
+        (
+            "買いたくなかった",
+            Candidate("買う", Condition.V5U, ("past", "negative", "desiderative")),
+        ),
+        (
+            "行きたくなかった",
+            Candidate(
+                "行く",
+                Condition.V5K | Condition.V5K_S,
+                ("past", "negative", "desiderative"),
+            ),
+        ),
     ],
 )
 def test_chained_deinflection(surface: str, expected: Candidate) -> None:
@@ -137,6 +246,16 @@ def test_chained_negative_past_preserves_intermediate_candidate() -> None:
     results = deinflect("食べなかった")
     assert Candidate("食べない", Condition.ADJ_I, ("past",)) in results
     assert Candidate("食べる", Condition.V1, ("past", "negative")) in results
+
+
+def test_chained_desiderative_preserves_intermediate_candidates() -> None:
+    results = deinflect("食べたくなかった")
+    assert Candidate("食べたくない", Condition.ADJ_I, ("past",)) in results
+    assert Candidate("食べたい", Condition.ADJ_I, ("past", "negative")) in results
+    assert (
+        Candidate("食べる", Condition.V1, ("past", "negative", "desiderative"))
+        in results
+    )
 
 
 def test_empty_input_returns_empty_tuple() -> None:
@@ -159,6 +278,12 @@ def test_original_candidate_is_preserved_first() -> None:
         ("た", ("る",)),
         ("て", ("る",)),
         ("ない", ("る",)),
+        ("ます", ("る",)),
+        ("ました", ("る",)),
+        ("ません", ("る",)),
+        ("ませんでした", ("る",)),
+        ("ましょう", ("る",)),
+        ("たい", ("る",)),
         ("かった", ("い",)),
         ("くない", ("い",)),
         ("くて", ("い",)),
@@ -192,8 +317,22 @@ def test_suffix_without_stem_does_not_produce_empty_stem(
     assert all(candidate.text not in forbidden_texts for candidate in results)
 
 
+def test_all_non_empty_stem_rules_reject_bare_suffix() -> None:
+    for rule in RULES:
+        if rule.allow_empty_stem:
+            continue
+        results = deinflect(rule.match_suffix)
+        forbidden = Candidate(
+            rule.replacement_suffix,
+            rule.conditions_out,
+            (rule.name,),
+        )
+        assert forbidden not in results
+
+
 def test_rules_invariants() -> None:
     assert len(RULES) > 0
+    assert len(RULES) == len(set(RULES))
     for rule in RULES:
         assert rule.name != ""
         assert rule.match_suffix != ""
