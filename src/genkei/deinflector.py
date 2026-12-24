@@ -14,12 +14,14 @@ class Candidate:
 def deinflect(text: str) -> tuple[Candidate, ...]:
     if not text:
         return ()
-    candidate_queue: deque[Candidate] = deque()
-    candidate_queue.append(Candidate(text, Condition.NONE, ()))
-    result: list[Candidate] = []
-    while candidate_queue:
-        current = candidate_queue.popleft()
-        result.append(current)
+
+    initial = Candidate(text, Condition.NONE, ())
+    visited: set[tuple[str, Condition]] = {(initial.text, initial.conditions)}
+    queue: deque[Candidate] = deque([initial])
+    results: list[Candidate] = [initial]
+
+    while queue:
+        current = queue.popleft()
         for rule in RULES:
             if (
                 (
@@ -35,8 +37,16 @@ def deinflect(text: str) -> tuple[Candidate, ...]:
                     current.text.removesuffix(rule.match_suffix)
                     + rule.replacement_suffix
                 )
-                new_rules = current.applied_rules + (rule.name,)
-                candidate_queue.append(
-                    Candidate(replaced_text, rule.conditions_out, new_rules)
+                state = (replaced_text, rule.conditions_out)
+                if state in visited:
+                    continue
+                visited.add(state)
+                candidate = Candidate(
+                    replaced_text,
+                    rule.conditions_out,
+                    current.applied_rules + (rule.name,),
                 )
-    return tuple(result)
+                results.append(candidate)
+                queue.append(candidate)
+
+    return tuple(results)
