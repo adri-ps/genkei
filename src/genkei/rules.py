@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from enum import Flag, auto
+from typing import Literal, NamedTuple
 
 
 class Condition(Flag):
@@ -60,6 +61,82 @@ AUXILIARY_RULES: tuple[Rule, ...] = (
     Rule("short preparatory", Condition.V5K, Condition.TE_FORM, "どく", "で"),
 )
 
+type _GodanVowel = Literal["あ", "い", "う", "え", "お"]
+
+
+class _GodanClass(NamedTuple):
+    ending: str
+    condition: Condition
+    stems: dict[_GodanVowel, str]
+
+
+_GODAN_CLASSES: tuple[_GodanClass, ...] = (
+    _GodanClass(
+        "う",
+        Condition.V5U,
+        {"あ": "わ", "い": "い", "う": "う", "え": "え", "お": "お"},
+    ),
+    _GodanClass(
+        "つ",
+        Condition.V5T,
+        {"あ": "た", "い": "ち", "う": "つ", "え": "て", "お": "と"},
+    ),
+    _GodanClass(
+        "る",
+        Condition.V5R,
+        {"あ": "ら", "い": "り", "う": "る", "え": "れ", "お": "ろ"},
+    ),
+    _GodanClass(
+        "む",
+        Condition.V5M,
+        {"あ": "ま", "い": "み", "う": "む", "え": "め", "お": "も"},
+    ),
+    _GodanClass(
+        "ぶ",
+        Condition.V5B,
+        {"あ": "ば", "い": "び", "う": "ぶ", "え": "べ", "お": "ぼ"},
+    ),
+    _GodanClass(
+        "ぬ",
+        Condition.V5N,
+        {"あ": "な", "い": "に", "う": "ぬ", "え": "ね", "お": "の"},
+    ),
+    _GodanClass(
+        "く",
+        Condition.V5K | Condition.V5K_S,
+        {"あ": "か", "い": "き", "う": "く", "え": "け", "お": "こ"},
+    ),
+    _GodanClass(
+        "ぐ",
+        Condition.V5G,
+        {"あ": "が", "い": "ぎ", "う": "ぐ", "え": "げ", "お": "ご"},
+    ),
+    _GodanClass(
+        "す",
+        Condition.V5S,
+        {"あ": "さ", "い": "し", "う": "す", "え": "せ", "お": "そ"},
+    ),
+)
+
+
+def _godan_rules(
+    name: str,
+    conditions_in: Condition,
+    vowel: _GodanVowel,
+    suffix: str = "",
+) -> tuple[Rule, ...]:
+    return tuple(
+        Rule(
+            name=name,
+            conditions_in=conditions_in,
+            conditions_out=row.condition,
+            match_suffix=f"{row.stems[vowel]}{suffix}",
+            replacement_suffix=row.ending,
+        )
+        for row in _GODAN_CLASSES
+    )
+
+
 GODAN_RULES: tuple[Rule, ...] = (
     Rule("past", Condition.NONE, Condition.V5U, "った", "う"),
     Rule("past", Condition.NONE, Condition.V5T, "った", "つ"),
@@ -70,6 +147,7 @@ GODAN_RULES: tuple[Rule, ...] = (
     Rule("past", Condition.NONE, Condition.V5K, "いた", "く"),
     Rule("past", Condition.NONE, Condition.V5G, "いだ", "ぐ"),
     Rule("past", Condition.NONE, Condition.V5S, "した", "す"),
+    Rule("past", Condition.NONE, Condition.V5K_S, "った", "く"),
     Rule("te-form", Condition.TE_FORM, Condition.V5U, "って", "う"),
     Rule("te-form", Condition.TE_FORM, Condition.V5T, "って", "つ"),
     Rule("te-form", Condition.TE_FORM, Condition.V5R, "って", "る"),
@@ -79,99 +157,15 @@ GODAN_RULES: tuple[Rule, ...] = (
     Rule("te-form", Condition.TE_FORM, Condition.V5K, "いて", "く"),
     Rule("te-form", Condition.TE_FORM, Condition.V5G, "いで", "ぐ"),
     Rule("te-form", Condition.TE_FORM, Condition.V5S, "して", "す"),
-    Rule("negative", Condition.ADJ_I, Condition.V5U, "わない", "う"),
-    Rule("negative", Condition.ADJ_I, Condition.V5T, "たない", "つ"),
-    Rule("negative", Condition.ADJ_I, Condition.V5R, "らない", "る"),
-    Rule("negative", Condition.ADJ_I, Condition.V5M, "まない", "む"),
-    Rule("negative", Condition.ADJ_I, Condition.V5B, "ばない", "ぶ"),
-    Rule("negative", Condition.ADJ_I, Condition.V5N, "なない", "ぬ"),
-    Rule("negative", Condition.ADJ_I, Condition.V5K | Condition.V5K_S, "かない", "く"),
-    Rule("negative", Condition.ADJ_I, Condition.V5G, "がない", "ぐ"),
-    Rule("negative", Condition.ADJ_I, Condition.V5S, "さない", "す"),
-    Rule("polite present", Condition.NONE, Condition.V5U, "います", "う"),
-    Rule("polite present", Condition.NONE, Condition.V5T, "ちます", "つ"),
-    Rule("polite present", Condition.NONE, Condition.V5R, "ります", "る"),
-    Rule("polite present", Condition.NONE, Condition.V5M, "みます", "む"),
-    Rule("polite present", Condition.NONE, Condition.V5B, "びます", "ぶ"),
-    Rule("polite present", Condition.NONE, Condition.V5N, "にます", "ぬ"),
-    Rule(
-        "polite present",
-        Condition.NONE,
-        Condition.V5K | Condition.V5K_S,
-        "きます",
-        "く",
-    ),
-    Rule("polite present", Condition.NONE, Condition.V5G, "ぎます", "ぐ"),
-    Rule("polite present", Condition.NONE, Condition.V5S, "します", "す"),
-    Rule("polite past", Condition.NONE, Condition.V5U, "いました", "う"),
-    Rule("polite past", Condition.NONE, Condition.V5T, "ちました", "つ"),
-    Rule("polite past", Condition.NONE, Condition.V5R, "りました", "る"),
-    Rule("polite past", Condition.NONE, Condition.V5M, "みました", "む"),
-    Rule("polite past", Condition.NONE, Condition.V5B, "びました", "ぶ"),
-    Rule("polite past", Condition.NONE, Condition.V5N, "にました", "ぬ"),
-    Rule(
-        "polite past", Condition.NONE, Condition.V5K | Condition.V5K_S, "きました", "く"
-    ),
-    Rule("polite past", Condition.NONE, Condition.V5G, "ぎました", "ぐ"),
-    Rule("polite past", Condition.NONE, Condition.V5S, "しました", "す"),
-    Rule("polite negative present", Condition.NONE, Condition.V5U, "いません", "う"),
-    Rule("polite negative present", Condition.NONE, Condition.V5T, "ちません", "つ"),
-    Rule("polite negative present", Condition.NONE, Condition.V5R, "りません", "る"),
-    Rule("polite negative present", Condition.NONE, Condition.V5M, "みません", "む"),
-    Rule("polite negative present", Condition.NONE, Condition.V5B, "びません", "ぶ"),
-    Rule("polite negative present", Condition.NONE, Condition.V5N, "にません", "ぬ"),
-    Rule(
-        "polite negative present",
-        Condition.NONE,
-        Condition.V5K | Condition.V5K_S,
-        "きません",
-        "く",
-    ),
-    Rule("polite negative present", Condition.NONE, Condition.V5G, "ぎません", "ぐ"),
-    Rule("polite negative present", Condition.NONE, Condition.V5S, "しません", "す"),
-    Rule("polite negative past", Condition.NONE, Condition.V5U, "いませんでした", "う"),
-    Rule("polite negative past", Condition.NONE, Condition.V5T, "ちませんでした", "つ"),
-    Rule("polite negative past", Condition.NONE, Condition.V5R, "りませんでした", "る"),
-    Rule("polite negative past", Condition.NONE, Condition.V5M, "みませんでした", "む"),
-    Rule("polite negative past", Condition.NONE, Condition.V5B, "びませんでした", "ぶ"),
-    Rule("polite negative past", Condition.NONE, Condition.V5N, "にませんでした", "ぬ"),
-    Rule(
-        "polite negative past",
-        Condition.NONE,
-        Condition.V5K | Condition.V5K_S,
-        "きませんでした",
-        "く",
-    ),
-    Rule("polite negative past", Condition.NONE, Condition.V5G, "ぎませんでした", "ぐ"),
-    Rule("polite negative past", Condition.NONE, Condition.V5S, "しませんでした", "す"),
-    Rule("polite volitional", Condition.NONE, Condition.V5U, "いましょう", "う"),
-    Rule("polite volitional", Condition.NONE, Condition.V5T, "ちましょう", "つ"),
-    Rule("polite volitional", Condition.NONE, Condition.V5R, "りましょう", "る"),
-    Rule("polite volitional", Condition.NONE, Condition.V5M, "みましょう", "む"),
-    Rule("polite volitional", Condition.NONE, Condition.V5B, "びましょう", "ぶ"),
-    Rule("polite volitional", Condition.NONE, Condition.V5N, "にましょう", "ぬ"),
-    Rule(
-        "polite volitional",
-        Condition.NONE,
-        Condition.V5K | Condition.V5K_S,
-        "きましょう",
-        "く",
-    ),
-    Rule("polite volitional", Condition.NONE, Condition.V5G, "ぎましょう", "ぐ"),
-    Rule("polite volitional", Condition.NONE, Condition.V5S, "しましょう", "す"),
-    Rule("desiderative", Condition.ADJ_I, Condition.V5U, "いたい", "う"),
-    Rule("desiderative", Condition.ADJ_I, Condition.V5T, "ちたい", "つ"),
-    Rule("desiderative", Condition.ADJ_I, Condition.V5R, "りたい", "る"),
-    Rule("desiderative", Condition.ADJ_I, Condition.V5M, "みたい", "む"),
-    Rule("desiderative", Condition.ADJ_I, Condition.V5B, "びたい", "ぶ"),
-    Rule("desiderative", Condition.ADJ_I, Condition.V5N, "にたい", "ぬ"),
-    Rule(
-        "desiderative", Condition.ADJ_I, Condition.V5K | Condition.V5K_S, "きたい", "く"
-    ),
-    Rule("desiderative", Condition.ADJ_I, Condition.V5G, "ぎたい", "ぐ"),
-    Rule("desiderative", Condition.ADJ_I, Condition.V5S, "したい", "す"),
-    Rule("past", Condition.NONE, Condition.V5K_S, "った", "く"),
     Rule("te-form", Condition.TE_FORM, Condition.V5K_S, "って", "く"),
+    # Regular vowel-stem conjugations
+    *_godan_rules("negative", Condition.ADJ_I, "あ", "ない"),
+    *_godan_rules("polite present", Condition.NONE, "い", "ます"),
+    *_godan_rules("polite past", Condition.NONE, "い", "ました"),
+    *_godan_rules("polite negative present", Condition.NONE, "い", "ません"),
+    *_godan_rules("polite negative past", Condition.NONE, "い", "ませんでした"),
+    *_godan_rules("polite volitional", Condition.NONE, "い", "ましょう"),
+    *_godan_rules("desiderative", Condition.ADJ_I, "い", "たい"),
 )
 
 ADJ_I_RULES: tuple[Rule, ...] = (
