@@ -17,6 +17,8 @@ class Condition(Flag):
     V5S = auto()
     V5T = auto()
     V5U = auto()
+    # Internal states
+    TE_FORM = auto()
     # Composite masks
     V5 = V5B | V5G | V5K | V5M | V5N | V5R | V5S | V5T | V5U | V5K_S
 
@@ -33,7 +35,7 @@ class Rule:
 
 ICHIDAN_RULES: tuple[Rule, ...] = (
     Rule("past", Condition.NONE, Condition.V1, "た", "る"),
-    Rule("te-form", Condition.NONE, Condition.V1, "て", "る"),
+    Rule("te-form", Condition.TE_FORM, Condition.V1, "て", "る"),
     Rule("negative", Condition.ADJ_I, Condition.V1, "ない", "る"),
     Rule("polite present", Condition.NONE, Condition.V1, "ます", "る"),
     Rule("polite past", Condition.NONE, Condition.V1, "ました", "る"),
@@ -41,6 +43,21 @@ ICHIDAN_RULES: tuple[Rule, ...] = (
     Rule("polite negative past", Condition.NONE, Condition.V1, "ませんでした", "る"),
     Rule("polite volitional", Condition.NONE, Condition.V1, "ましょう", "る"),
     Rule("desiderative", Condition.ADJ_I, Condition.V1, "たい", "る"),
+)
+
+AUXILIARY_RULES: tuple[Rule, ...] = (
+    Rule("continuous", Condition.V1, Condition.TE_FORM, "ている", "て"),
+    Rule("continuous", Condition.V1, Condition.TE_FORM, "でいる", "で"),
+    Rule("short continuous", Condition.V1, Condition.TE_FORM, "てる", "て"),
+    Rule("short continuous", Condition.V1, Condition.TE_FORM, "でる", "で"),
+    Rule("completion/regret", Condition.V5U, Condition.TE_FORM, "てしまう", "て"),
+    Rule("completion/regret", Condition.V5U, Condition.TE_FORM, "でしまう", "で"),
+    Rule("short completion/regret", Condition.V5U, Condition.TE_FORM, "ちゃう", "て"),
+    Rule("short completion/regret", Condition.V5U, Condition.TE_FORM, "じゃう", "で"),
+    Rule("preparatory", Condition.V5K, Condition.TE_FORM, "ておく", "て"),
+    Rule("preparatory", Condition.V5K, Condition.TE_FORM, "でおく", "で"),
+    Rule("short preparatory", Condition.V5K, Condition.TE_FORM, "とく", "て"),
+    Rule("short preparatory", Condition.V5K, Condition.TE_FORM, "どく", "で"),
 )
 
 GODAN_RULES: tuple[Rule, ...] = (
@@ -53,15 +70,15 @@ GODAN_RULES: tuple[Rule, ...] = (
     Rule("past", Condition.NONE, Condition.V5K, "いた", "く"),
     Rule("past", Condition.NONE, Condition.V5G, "いだ", "ぐ"),
     Rule("past", Condition.NONE, Condition.V5S, "した", "す"),
-    Rule("te-form", Condition.NONE, Condition.V5U, "って", "う"),
-    Rule("te-form", Condition.NONE, Condition.V5T, "って", "つ"),
-    Rule("te-form", Condition.NONE, Condition.V5R, "って", "る"),
-    Rule("te-form", Condition.NONE, Condition.V5M, "んで", "む"),
-    Rule("te-form", Condition.NONE, Condition.V5B, "んで", "ぶ"),
-    Rule("te-form", Condition.NONE, Condition.V5N, "んで", "ぬ"),
-    Rule("te-form", Condition.NONE, Condition.V5K, "いて", "く"),
-    Rule("te-form", Condition.NONE, Condition.V5G, "いで", "ぐ"),
-    Rule("te-form", Condition.NONE, Condition.V5S, "して", "す"),
+    Rule("te-form", Condition.TE_FORM, Condition.V5U, "って", "う"),
+    Rule("te-form", Condition.TE_FORM, Condition.V5T, "って", "つ"),
+    Rule("te-form", Condition.TE_FORM, Condition.V5R, "って", "る"),
+    Rule("te-form", Condition.TE_FORM, Condition.V5M, "んで", "む"),
+    Rule("te-form", Condition.TE_FORM, Condition.V5B, "んで", "ぶ"),
+    Rule("te-form", Condition.TE_FORM, Condition.V5N, "んで", "ぬ"),
+    Rule("te-form", Condition.TE_FORM, Condition.V5K, "いて", "く"),
+    Rule("te-form", Condition.TE_FORM, Condition.V5G, "いで", "ぐ"),
+    Rule("te-form", Condition.TE_FORM, Condition.V5S, "して", "す"),
     Rule("negative", Condition.ADJ_I, Condition.V5U, "わない", "う"),
     Rule("negative", Condition.ADJ_I, Condition.V5T, "たない", "つ"),
     Rule("negative", Condition.ADJ_I, Condition.V5R, "らない", "る"),
@@ -154,7 +171,7 @@ GODAN_RULES: tuple[Rule, ...] = (
     Rule("desiderative", Condition.ADJ_I, Condition.V5G, "ぎたい", "ぐ"),
     Rule("desiderative", Condition.ADJ_I, Condition.V5S, "したい", "す"),
     Rule("past", Condition.NONE, Condition.V5K_S, "った", "く"),
-    Rule("te-form", Condition.NONE, Condition.V5K_S, "って", "く"),
+    Rule("te-form", Condition.TE_FORM, Condition.V5K_S, "って", "く"),
 )
 
 ADJ_I_RULES: tuple[Rule, ...] = (
@@ -188,4 +205,4 @@ ADJ_I_RULES: tuple[Rule, ...] = (
     ),
 )
 
-RULES: tuple[Rule, ...] = ICHIDAN_RULES + GODAN_RULES + ADJ_I_RULES
+RULES: tuple[Rule, ...] = ICHIDAN_RULES + GODAN_RULES + ADJ_I_RULES + AUXILIARY_RULES

@@ -258,6 +258,393 @@ def test_chained_desiderative_preserves_intermediate_candidates() -> None:
     )
 
 
+@pytest.mark.parametrize(
+    ("surface", "expected"),
+    [
+        # Ichidan
+        ("食べている", Candidate("食べる", Condition.V1, ("continuous", "te-form"))),
+        (
+            "食べてる",
+            Candidate("食べる", Condition.V1, ("short continuous", "te-form")),
+        ),
+        # Godan unvoiced (て)
+        ("買っている", Candidate("買う", Condition.V5U, ("continuous", "te-form"))),
+        ("買ってる", Candidate("買う", Condition.V5U, ("short continuous", "te-form"))),
+        ("待っている", Candidate("待つ", Condition.V5T, ("continuous", "te-form"))),
+        ("走ってる", Candidate("走る", Condition.V5R, ("short continuous", "te-form"))),
+        ("書いている", Candidate("書く", Condition.V5K, ("continuous", "te-form"))),
+        ("書いてる", Candidate("書く", Condition.V5K, ("short continuous", "te-form"))),
+        ("話している", Candidate("話す", Condition.V5S, ("continuous", "te-form"))),
+        ("行っている", Candidate("行く", Condition.V5K_S, ("continuous", "te-form"))),
+        (
+            "行ってる",
+            Candidate("行く", Condition.V5K_S, ("short continuous", "te-form")),
+        ),
+        # Godan voiced (で)
+        ("読んでいる", Candidate("読む", Condition.V5M, ("continuous", "te-form"))),
+        ("読んでる", Candidate("読む", Condition.V5M, ("short continuous", "te-form"))),
+        ("遊んでいる", Candidate("遊ぶ", Condition.V5B, ("continuous", "te-form"))),
+        ("死んでいる", Candidate("死ぬ", Condition.V5N, ("continuous", "te-form"))),
+        ("泳いでいる", Candidate("泳ぐ", Condition.V5G, ("continuous", "te-form"))),
+        ("泳いでる", Candidate("泳ぐ", Condition.V5G, ("short continuous", "te-form"))),
+    ],
+)
+def test_continuous_forms(surface: str, expected: Candidate) -> None:
+    results = deinflect(surface)
+    assert expected in results
+
+
+@pytest.mark.parametrize(
+    ("surface", "expected"),
+    [
+        # Past & te-form
+        (
+            "食べていた",
+            Candidate("食べる", Condition.V1, ("past", "continuous", "te-form")),
+        ),
+        (
+            "食べてた",
+            Candidate("食べる", Condition.V1, ("past", "short continuous", "te-form")),
+        ),
+        (
+            "読んでいた",
+            Candidate("読む", Condition.V5M, ("past", "continuous", "te-form")),
+        ),
+        (
+            "読んでた",
+            Candidate("読む", Condition.V5M, ("past", "short continuous", "te-form")),
+        ),
+        (
+            "食べていて",
+            Candidate("食べる", Condition.V1, ("te-form", "continuous", "te-form")),
+        ),
+        (
+            "食べてて",
+            Candidate(
+                "食べる", Condition.V1, ("te-form", "short continuous", "te-form")
+            ),
+        ),
+        # Negative & past negative (including contracted -てない)
+        (
+            "食べていない",
+            Candidate("食べる", Condition.V1, ("negative", "continuous", "te-form")),
+        ),
+        (
+            "食べてない",
+            Candidate(
+                "食べる", Condition.V1, ("negative", "short continuous", "te-form")
+            ),
+        ),
+        (
+            "食べていなかった",
+            Candidate(
+                "食べる", Condition.V1, ("past", "negative", "continuous", "te-form")
+            ),
+        ),
+        (
+            "食べてなかった",
+            Candidate(
+                "食べる",
+                Condition.V1,
+                ("past", "negative", "short continuous", "te-form"),
+            ),
+        ),
+        (
+            "飲んでいなかった",
+            Candidate(
+                "飲む", Condition.V5M, ("past", "negative", "continuous", "te-form")
+            ),
+        ),
+        (
+            "飲んでなかった",
+            Candidate(
+                "飲む",
+                Condition.V5M,
+                ("past", "negative", "short continuous", "te-form"),
+            ),
+        ),
+        # Polite
+        (
+            "食べています",
+            Candidate(
+                "食べる", Condition.V1, ("polite present", "continuous", "te-form")
+            ),
+        ),
+        (
+            "食べてます",
+            Candidate(
+                "食べる",
+                Condition.V1,
+                ("polite present", "short continuous", "te-form"),
+            ),
+        ),
+        (
+            "食べていました",
+            Candidate("食べる", Condition.V1, ("polite past", "continuous", "te-form")),
+        ),
+        (
+            "食べてました",
+            Candidate(
+                "食べる", Condition.V1, ("polite past", "short continuous", "te-form")
+            ),
+        ),
+        (
+            "読んでいません",
+            Candidate(
+                "読む",
+                Condition.V5M,
+                ("polite negative present", "continuous", "te-form"),
+            ),
+        ),
+        (
+            "読んでいませんでした",
+            Candidate(
+                "読む",
+                Condition.V5M,
+                ("polite negative past", "continuous", "te-form"),
+            ),
+        ),
+        # Desiderative (4- and 5-step chains)
+        (
+            "食べていたい",
+            Candidate(
+                "食べる", Condition.V1, ("desiderative", "continuous", "te-form")
+            ),
+        ),
+        (
+            "食べていたくない",
+            Candidate(
+                "食べる",
+                Condition.V1,
+                ("negative", "desiderative", "continuous", "te-form"),
+            ),
+        ),
+        (
+            "食べていたくなかった",
+            Candidate(
+                "食べる",
+                Condition.V1,
+                ("past", "negative", "desiderative", "continuous", "te-form"),
+            ),
+        ),
+    ],
+)
+def test_continuous_chained_conjugations(surface: str, expected: Candidate) -> None:
+    results = deinflect(surface)
+    assert expected in results
+
+
+@pytest.mark.parametrize(
+    ("surface", "expected"),
+    [
+        (
+            "食べてしまう",
+            Candidate("食べる", Condition.V1, ("completion/regret", "te-form")),
+        ),
+        (
+            "食べてしまった",
+            Candidate("食べる", Condition.V1, ("past", "completion/regret", "te-form")),
+        ),
+        (
+            "食べちゃう",
+            Candidate("食べる", Condition.V1, ("short completion/regret", "te-form")),
+        ),
+        (
+            "食べちゃった",
+            Candidate(
+                "食べる", Condition.V1, ("past", "short completion/regret", "te-form")
+            ),
+        ),
+        (
+            "食べちゃって",
+            Candidate(
+                "食べる",
+                Condition.V1,
+                ("te-form", "short completion/regret", "te-form"),
+            ),
+        ),
+        (
+            "食べちゃわない",
+            Candidate(
+                "食べる",
+                Condition.V1,
+                ("negative", "short completion/regret", "te-form"),
+            ),
+        ),
+        (
+            "食べちゃいます",
+            Candidate(
+                "食べる",
+                Condition.V1,
+                ("polite present", "short completion/regret", "te-form"),
+            ),
+        ),
+        (
+            "買っちゃった",
+            Candidate(
+                "買う", Condition.V5U, ("past", "short completion/regret", "te-form")
+            ),
+        ),
+        (
+            "行っちゃった",
+            Candidate(
+                "行く", Condition.V5K_S, ("past", "short completion/regret", "te-form")
+            ),
+        ),
+        (
+            "読んでしまう",
+            Candidate("読む", Condition.V5M, ("completion/regret", "te-form")),
+        ),
+        (
+            "読んじゃう",
+            Candidate("読む", Condition.V5M, ("short completion/regret", "te-form")),
+        ),
+        (
+            "読んじゃった",
+            Candidate(
+                "読む", Condition.V5M, ("past", "short completion/regret", "te-form")
+            ),
+        ),
+        (
+            "読んじゃわなかった",
+            Candidate(
+                "読む",
+                Condition.V5M,
+                ("past", "negative", "short completion/regret", "te-form"),
+            ),
+        ),
+        (
+            "泳いじゃった",
+            Candidate(
+                "泳ぐ", Condition.V5G, ("past", "short completion/regret", "te-form")
+            ),
+        ),
+        # Nested TE_FORM auxiliaries: -ちゃう + -てる
+        (
+            "食べちゃってる",
+            Candidate(
+                "食べる",
+                Condition.V1,
+                ("short continuous", "te-form", "short completion/regret", "te-form"),
+            ),
+        ),
+    ],
+)
+def test_shimau_and_chau_forms(surface: str, expected: Candidate) -> None:
+    results = deinflect(surface)
+    assert expected in results
+
+
+@pytest.mark.parametrize(
+    ("surface", "expected"),
+    [
+        ("食べておく", Candidate("食べる", Condition.V1, ("preparatory", "te-form"))),
+        (
+            "食べておいた",
+            Candidate("食べる", Condition.V1, ("past", "preparatory", "te-form")),
+        ),
+        (
+            "食べとく",
+            Candidate("食べる", Condition.V1, ("short preparatory", "te-form")),
+        ),
+        (
+            "食べといた",
+            Candidate("食べる", Condition.V1, ("past", "short preparatory", "te-form")),
+        ),
+        (
+            "食べといて",
+            Candidate(
+                "食べる", Condition.V1, ("te-form", "short preparatory", "te-form")
+            ),
+        ),
+        (
+            "食べとかない",
+            Candidate(
+                "食べる", Condition.V1, ("negative", "short preparatory", "te-form")
+            ),
+        ),
+        (
+            "食べときます",
+            Candidate(
+                "食べる",
+                Condition.V1,
+                ("polite present", "short preparatory", "te-form"),
+            ),
+        ),
+        (
+            "買っとく",
+            Candidate("買う", Condition.V5U, ("short preparatory", "te-form")),
+        ),
+        (
+            "買っといた",
+            Candidate("買う", Condition.V5U, ("past", "short preparatory", "te-form")),
+        ),
+        (
+            "読んどく",
+            Candidate("読む", Condition.V5M, ("short preparatory", "te-form")),
+        ),
+        (
+            "読んどいた",
+            Candidate("読む", Condition.V5M, ("past", "short preparatory", "te-form")),
+        ),
+        (
+            "行っとく",
+            Candidate("行く", Condition.V5K_S, ("short preparatory", "te-form")),
+        ),
+        (
+            "行っといた",
+            Candidate(
+                "行く", Condition.V5K_S, ("past", "short preparatory", "te-form")
+            ),
+        ),
+        (
+            "泳いどいた",
+            Candidate("泳ぐ", Condition.V5G, ("past", "short preparatory", "te-form")),
+        ),
+    ],
+)
+def test_oku_and_toku_forms(surface: str, expected: Candidate) -> None:
+    results = deinflect(surface)
+    assert expected in results
+
+
+def test_te_form_auxiliary_preserves_intermediate_candidates() -> None:
+    results = deinflect("食べていた")
+    assert Candidate("食べている", Condition.V1, ("past",)) in results
+    assert Candidate("食べて", Condition.TE_FORM, ("past", "continuous")) in results
+    assert (
+        Candidate("食べる", Condition.V1, ("past", "continuous", "te-form")) in results
+    )
+
+
+@pytest.mark.parametrize(
+    ("surface", "forbidden_text", "forbidden_condition"),
+    [
+        # i-adjectives (くて/よくて) must not chain into TE_FORM verb auxiliaries
+        ("高くている", "高い", Condition.ADJ_I),
+        ("高くてしまう", "高い", Condition.ADJ_I),
+        ("よくておく", "いい", Condition.ADJ_IX),
+        # V5K_S past/te-form (った/って -> く) must not trigger V5K preparatory (-とく)
+        ("食べとった", "食べる", Condition.V1),
+        ("食べとって", "食べる", Condition.V1),
+        # Voiced/unvoiced te-form mismatches must not resolve
+        ("読んている", "読む", Condition.V5M),
+        ("食べじゃった", "食べる", Condition.V1),
+        ("読んとく", "読む", Condition.V5M),
+    ],
+)
+def test_te_form_auxiliary_isolation(
+    surface: str,
+    forbidden_text: str,
+    forbidden_condition: Condition,
+) -> None:
+    results = deinflect(surface)
+    assert not any(
+        c.text == forbidden_text and c.conditions == forbidden_condition
+        for c in results
+    )
+
+
 def test_empty_input_returns_empty_tuple() -> None:
     assert deinflect("") == ()
 
@@ -328,6 +715,15 @@ def test_all_non_empty_stem_rules_reject_bare_suffix() -> None:
             (rule.name,),
         )
         assert forbidden not in results
+
+
+@pytest.mark.parametrize(
+    "surface",
+    ["ていた", "でいた", "てた", "でた", "ちゃった", "じゃった", "といた", "どいた"],
+)
+def test_bare_chained_auxiliaries_do_not_yield_empty_stem(surface: str) -> None:
+    results = deinflect(surface)
+    assert not any(len(c.text) == 1 for c in results)
 
 
 def test_rules_invariants() -> None:
