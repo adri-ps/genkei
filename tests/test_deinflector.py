@@ -1,7 +1,8 @@
 import pytest
 
+from genkei import deinflector
 from genkei.deinflector import Candidate, deinflect
-from genkei.rules import RULES, Condition
+from genkei.rules import RULES, Condition, Rule
 
 
 @pytest.mark.parametrize(
@@ -724,6 +725,78 @@ def test_all_non_empty_stem_rules_reject_bare_suffix() -> None:
 def test_bare_chained_auxiliaries_do_not_yield_empty_stem(surface: str) -> None:
     results = deinflect(surface)
     assert not any(len(c.text) == 1 for c in results)
+
+
+@pytest.mark.parametrize(
+    "surface",
+    [
+        "食べなかった",
+        "食べたくなかった",
+        "食べていたくなかった",
+        "食べちゃってる",
+        "買っといた",
+    ],
+)
+def test_deinflect_returns_unique_text_condition_states(surface: str) -> None:
+    results = deinflect(surface)
+    states = [(c.text, c.conditions) for c in results]
+    assert len(states) == len(set(states))
+
+
+def test_deinflect_handles_self_cycle(monkeypatch: pytest.MonkeyPatch) -> None:
+    cyclic_rules = (Rule("self-loop", Condition.V1, Condition.V1, "る", "る"),)
+    monkeypatch.setattr(deinflector, "RULES", cyclic_rules)
+
+    results = deinflect("食べる")
+    assert results == (
+        Candidate("食べる", Condition.NONE, ()),
+        Candidate("食べる", Condition.V1, ("self-loop",)),
+    )
+
+
+def test_deinflect_handles_multi_step_cycle(monkeypatch: pytest.MonkeyPatch) -> None:
+    cyclic_rules = (
+        Rule("ta-to-ru", Condition.V1, Condition.V1, "た", "る"),
+        Rule("ru-to-ta", Condition.V1, Condition.V1, "る", "た"),
+    )
+    monkeypatch.setattr(deinflector, "RULES", cyclic_rules)
+
+    results = deinflect("食べた")
+    assert results == (
+        Candidate("食べた", Condition.NONE, ()),
+        Candidate("食べる", Condition.V1, ("ta-to-ru",)),
+        Candidate("食べた", Condition.V1, ("ta-to-ru", "ru-to-ta")),
+    )
+
+
+def test_deinflect_deduplicates_diamond_and_keeps_shortest_path(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Longer path rules are placed first to verify BFS depth beats rule order
+    diamond_rules = (
+        Rule("step-1", Condition.V1, Condition.V1, "x", "y"),
+        Rule("step-2", Condition.V1, Condition.V1, "y", "z"),
+        Rule("direct", Condition.V1, Condition.V1, "x", "z"),
+    )
+    monkeypatch.setattr(deinflector, "RULES", diamond_rules)
+
+    results = deinflect("ax")
+    assert Candidate("az", Condition.V1, ("direct",)) in results
+    assert Candidate("az", Condition.V1, ("step-1", "step-2")) not in results
+
+
+def test_deinflect_preserves_same_text_with_different_conditions(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ambiguous_rules = (
+        Rule("as-v1", Condition.NONE, Condition.V1, "た", "る"),
+        Rule("as-v5r", Condition.NONE, Condition.V5R, "た", "る"),
+    )
+    monkeypatch.setattr(deinflector, "RULES", ambiguous_rules)
+
+    results = deinflect("見た")
+    assert Candidate("見る", Condition.V1, ("as-v1",)) in results
+    assert Candidate("見る", Condition.V5R, ("as-v5r",)) in results
 
 
 def test_rules_invariants() -> None:
