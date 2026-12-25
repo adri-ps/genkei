@@ -1593,3 +1593,4 @@ def test_rules_invariants() -> None:
         assert rule.conditions_out != Condition.NONE
         if rule.allow_empty_stem:
             assert rule.replacement_suffix != ""
+        assert len(rule.replacement_suffix) <= len(rule.match_suffix)
