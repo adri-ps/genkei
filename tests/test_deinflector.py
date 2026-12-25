@@ -19,7 +19,19 @@ from genkei.rules import RULES, Condition, Rule
             Candidate("食べる", Condition.V1, ("polite negative past",)),
         ),
         ("食べましょう", Candidate("食べる", Condition.V1, ("polite volitional",))),
+        ("食べよう", Candidate("食べる", Condition.V1, ("volitional",))),
+        ("見よう", Candidate("見る", Condition.V1, ("volitional",))),
+        ("食べれば", Candidate("食べる", Condition.V1, ("conditional (-ba)",))),
+        ("見れば", Candidate("見る", Condition.V1, ("conditional (-ba)",))),
+        ("食べろ", Candidate("食べる", Condition.V1, ("imperative",))),
+        ("食べよ", Candidate("食べる", Condition.V1, ("imperative",))),
+        ("見ろ", Candidate("見る", Condition.V1, ("imperative",))),
+        ("見よ", Candidate("見る", Condition.V1, ("imperative",))),
         ("食べたい", Candidate("食べる", Condition.V1, ("desiderative",))),
+        ("食べられる", Candidate("食べる", Condition.V1, ("passive/potential",))),
+        ("食べれる", Candidate("食べる", Condition.V1, ("potential",))),
+        ("食べさせる", Candidate("食べる", Condition.V1, ("causative",))),
+        ("食べさす", Candidate("食べる", Condition.V1, ("short causative",))),
     ],
 )
 def test_ichidan_single_step_deinflection(
@@ -152,18 +164,150 @@ def test_godan_desiderative_deinflection(
 @pytest.mark.parametrize(
     ("surface", "expected"),
     [
+        # Volitional (-おう)
+        ("買おう", Candidate("買う", Condition.V5U, ("volitional",))),
+        ("待とう", Candidate("待つ", Condition.V5T, ("volitional",))),
+        ("走ろう", Candidate("走る", Condition.V5R, ("volitional",))),
+        ("読もう", Candidate("読む", Condition.V5M, ("volitional",))),
+        ("遊ぼう", Candidate("遊ぶ", Condition.V5B, ("volitional",))),
+        ("死のう", Candidate("死ぬ", Condition.V5N, ("volitional",))),
+        ("書こう", Candidate("書く", Condition.V5K | Condition.V5K_S, ("volitional",))),
+        ("行こう", Candidate("行く", Condition.V5K | Condition.V5K_S, ("volitional",))),
+        ("泳ごう", Candidate("泳ぐ", Condition.V5G, ("volitional",))),
+        ("話そう", Candidate("話す", Condition.V5S, ("volitional",))),
+        # Conditional (-えば)
+        ("買えば", Candidate("買う", Condition.V5U, ("conditional (-ba)",))),
+        ("待てば", Candidate("待つ", Condition.V5T, ("conditional (-ba)",))),
+        ("走れば", Candidate("走る", Condition.V5R, ("conditional (-ba)",))),
+        ("読めば", Candidate("読む", Condition.V5M, ("conditional (-ba)",))),
+        ("遊べば", Candidate("遊ぶ", Condition.V5B, ("conditional (-ba)",))),
+        ("死ねば", Candidate("死ぬ", Condition.V5N, ("conditional (-ba)",))),
+        (
+            "書けば",
+            Candidate("書く", Condition.V5K | Condition.V5K_S, ("conditional (-ba)",)),
+        ),
+        (
+            "行けば",
+            Candidate("行く", Condition.V5K | Condition.V5K_S, ("conditional (-ba)",)),
+        ),
+        ("泳げば", Candidate("泳ぐ", Condition.V5G, ("conditional (-ba)",))),
+        ("話せば", Candidate("話す", Condition.V5S, ("conditional (-ba)",))),
+        # Imperative (e-stem)
+        ("買え", Candidate("買う", Condition.V5U, ("imperative",))),
+        ("待て", Candidate("待つ", Condition.V5T, ("imperative",))),
+        ("走れ", Candidate("走る", Condition.V5R, ("imperative",))),
+        ("読め", Candidate("読む", Condition.V5M, ("imperative",))),
+        ("遊べ", Candidate("遊ぶ", Condition.V5B, ("imperative",))),
+        ("死ね", Candidate("死ぬ", Condition.V5N, ("imperative",))),
+        ("書け", Candidate("書く", Condition.V5K | Condition.V5K_S, ("imperative",))),
+        ("行け", Candidate("行く", Condition.V5K | Condition.V5K_S, ("imperative",))),
+        ("泳げ", Candidate("泳ぐ", Condition.V5G, ("imperative",))),
+        ("話せ", Candidate("話す", Condition.V5S, ("imperative",))),
+    ],
+)
+def test_godan_volitional_conditional_imperative(
+    surface: str,
+    expected: Candidate,
+) -> None:
+    results = deinflect(surface)
+    assert expected in results
+
+
+@pytest.mark.parametrize(
+    ("surface", "expected"),
+    [
+        # Passive (-あれる)
+        ("買われる", Candidate("買う", Condition.V5U, ("passive",))),
+        ("待たれる", Candidate("待つ", Condition.V5T, ("passive",))),
+        ("走られる", Candidate("走る", Condition.V5R, ("passive",))),
+        ("飲まれる", Candidate("飲む", Condition.V5M, ("passive",))),
+        ("遊ばれる", Candidate("遊ぶ", Condition.V5B, ("passive",))),
+        ("死なれる", Candidate("死ぬ", Condition.V5N, ("passive",))),
+        ("書かれる", Candidate("書く", Condition.V5K | Condition.V5K_S, ("passive",))),
+        ("行かれる", Candidate("行く", Condition.V5K | Condition.V5K_S, ("passive",))),
+        ("泳がれる", Candidate("泳ぐ", Condition.V5G, ("passive",))),
+        ("話される", Candidate("話す", Condition.V5S, ("passive",))),
+        # Potential (-える)
+        ("買える", Candidate("買う", Condition.V5U, ("potential",))),
+        ("待てる", Candidate("待つ", Condition.V5T, ("potential",))),
+        ("走れる", Candidate("走る", Condition.V5R, ("potential",))),
+        ("飲める", Candidate("飲む", Condition.V5M, ("potential",))),
+        ("遊べる", Candidate("遊ぶ", Condition.V5B, ("potential",))),
+        ("死ねる", Candidate("死ぬ", Condition.V5N, ("potential",))),
+        (
+            "書ける",
+            Candidate("書く", Condition.V5K | Condition.V5K_S, ("potential",)),
+        ),
+        (
+            "行ける",
+            Candidate("行く", Condition.V5K | Condition.V5K_S, ("potential",)),
+        ),
+        ("泳げる", Candidate("泳ぐ", Condition.V5G, ("potential",))),
+        ("話せる", Candidate("話す", Condition.V5S, ("potential",))),
+        # Causative (-あせる)
+        ("買わせる", Candidate("買う", Condition.V5U, ("causative",))),
+        ("待たせる", Candidate("待つ", Condition.V5T, ("causative",))),
+        ("走らせる", Candidate("走る", Condition.V5R, ("causative",))),
+        ("飲ませる", Candidate("飲む", Condition.V5M, ("causative",))),
+        ("遊ばせる", Candidate("遊ぶ", Condition.V5B, ("causative",))),
+        ("死なせる", Candidate("死ぬ", Condition.V5N, ("causative",))),
+        (
+            "書かせる",
+            Candidate("書く", Condition.V5K | Condition.V5K_S, ("causative",)),
+        ),
+        (
+            "行かせる",
+            Candidate("行く", Condition.V5K | Condition.V5K_S, ("causative",)),
+        ),
+        ("泳がせる", Candidate("泳ぐ", Condition.V5G, ("causative",))),
+        ("話させる", Candidate("話す", Condition.V5S, ("causative",))),
+        # Short causative (-あす, excluding V5S)
+        ("買わす", Candidate("買う", Condition.V5U, ("short causative",))),
+        ("待たす", Candidate("待つ", Condition.V5T, ("short causative",))),
+        ("走らす", Candidate("走る", Condition.V5R, ("short causative",))),
+        ("飲ます", Candidate("飲む", Condition.V5M, ("short causative",))),
+        ("遊ばす", Candidate("遊ぶ", Condition.V5B, ("short causative",))),
+        ("死なす", Candidate("死ぬ", Condition.V5N, ("short causative",))),
+        (
+            "書かす",
+            Candidate("書く", Condition.V5K | Condition.V5K_S, ("short causative",)),
+        ),
+        (
+            "行かす",
+            Candidate("行く", Condition.V5K | Condition.V5K_S, ("short causative",)),
+        ),
+        ("泳がす", Candidate("泳ぐ", Condition.V5G, ("short causative",))),
+    ],
+)
+def test_godan_voice_and_potential_deinflection(
+    surface: str,
+    expected: Candidate,
+) -> None:
+    results = deinflect(surface)
+    assert expected in results
+
+
+@pytest.mark.parametrize(
+    ("surface", "expected"),
+    [
         # Regular i-adjectives
         ("高かった", Candidate("高い", Condition.ADJ_I, ("past",))),
         ("高くない", Candidate("高い", Condition.ADJ_I, ("negative",))),
         ("高くて", Candidate("高い", Condition.ADJ_I, ("te-form",))),
+        ("高ければ", Candidate("高い", Condition.ADJ_I, ("conditional (-ba)",))),
         # Standalone いい (allow_empty_stem=True)
         ("よかった", Candidate("いい", Condition.ADJ_IX, ("past",))),
         ("よくない", Candidate("いい", Condition.ADJ_IX, ("negative",))),
         ("よくて", Candidate("いい", Condition.ADJ_IX, ("te-form",))),
+        ("よければ", Candidate("いい", Condition.ADJ_IX, ("conditional (-ba)",))),
         # Compound いい
         ("かっこよかった", Candidate("かっこいい", Condition.ADJ_IX, ("past",))),
         ("かっこよくない", Candidate("かっこいい", Condition.ADJ_IX, ("negative",))),
         ("かっこよくて", Candidate("かっこいい", Condition.ADJ_IX, ("te-form",))),
+        (
+            "かっこよければ",
+            Candidate("かっこいい", Condition.ADJ_IX, ("conditional (-ba)",)),
+        ),
     ],
 )
 def test_adj_i_and_adj_ix_deinflection(
@@ -174,14 +318,80 @@ def test_adj_i_and_adj_ix_deinflection(
     assert expected in results
 
 
+@pytest.mark.parametrize(
+    ("surface", "expected"),
+    [
+        (
+            "食べたら",
+            Candidate("食べる", Condition.V1, ("conditional (-tara)", "past")),
+        ),
+        ("見たら", Candidate("見る", Condition.V1, ("conditional (-tara)", "past"))),
+        ("買ったら", Candidate("買う", Condition.V5U, ("conditional (-tara)", "past"))),
+        ("待ったら", Candidate("待つ", Condition.V5T, ("conditional (-tara)", "past"))),
+        ("走ったら", Candidate("走る", Condition.V5R, ("conditional (-tara)", "past"))),
+        ("読んだら", Candidate("読む", Condition.V5M, ("conditional (-tara)", "past"))),
+        ("遊んだら", Candidate("遊ぶ", Condition.V5B, ("conditional (-tara)", "past"))),
+        ("死んだら", Candidate("死ぬ", Condition.V5N, ("conditional (-tara)", "past"))),
+        ("書いたら", Candidate("書く", Condition.V5K, ("conditional (-tara)", "past"))),
+        (
+            "行ったら",
+            Candidate("行く", Condition.V5K_S, ("conditional (-tara)", "past")),
+        ),
+        ("泳いだら", Candidate("泳ぐ", Condition.V5G, ("conditional (-tara)", "past"))),
+        ("話したら", Candidate("話す", Condition.V5S, ("conditional (-tara)", "past"))),
+        (
+            "高かったら",
+            Candidate("高い", Condition.ADJ_I, ("conditional (-tara)", "past")),
+        ),
+        (
+            "よかったら",
+            Candidate("いい", Condition.ADJ_IX, ("conditional (-tara)", "past")),
+        ),
+        (
+            "かっこよかったら",
+            Candidate("かっこいい", Condition.ADJ_IX, ("conditional (-tara)", "past")),
+        ),
+    ],
+)
+def test_conditional_tara_deinflection(surface: str, expected: Candidate) -> None:
+    results = deinflect(surface)
+    assert expected in results
+
+
+def test_tara_preserves_intermediate_past_candidate() -> None:
+    results = deinflect("食べたら")
+    assert Candidate("食べた", Condition.PAST, ("conditional (-tara)",)) in results
+    assert Candidate("食べる", Condition.V1, ("conditional (-tara)", "past")) in results
+
+
 def test_iku_uses_v5k_s_instead_of_v5k() -> None:
     iku_results = deinflect("行った")
     assert Candidate("行く", Condition.V5K_S, ("past",)) in iku_results
     assert Candidate("行く", Condition.V5K, ("past",)) not in iku_results
 
+    iku_tara_results = deinflect("行ったら")
+    assert (
+        Candidate("行く", Condition.V5K_S, ("conditional (-tara)", "past"))
+        in iku_tara_results
+    )
+    assert (
+        Candidate("行く", Condition.V5K, ("conditional (-tara)", "past"))
+        not in iku_tara_results
+    )
+
     kaku_results = deinflect("書いた")
     assert Candidate("書く", Condition.V5K, ("past",)) in kaku_results
     assert Candidate("書く", Condition.V5K_S, ("past",)) not in kaku_results
+
+    kaku_tara_results = deinflect("書いたら")
+    assert (
+        Candidate("書く", Condition.V5K, ("conditional (-tara)", "past"))
+        in kaku_tara_results
+    )
+    assert (
+        Candidate("書く", Condition.V5K_S, ("conditional (-tara)", "past"))
+        not in kaku_tara_results
+    )
 
 
 @pytest.mark.parametrize(
@@ -189,8 +399,28 @@ def test_iku_uses_v5k_s_instead_of_v5k() -> None:
     [
         ("食べなかった", Candidate("食べる", Condition.V1, ("past", "negative"))),
         ("食べなくて", Candidate("食べる", Condition.V1, ("te-form", "negative"))),
+        (
+            "食べなければ",
+            Candidate("食べる", Condition.V1, ("conditional (-ba)", "negative")),
+        ),
+        (
+            "食べなかったら",
+            Candidate(
+                "食べる", Condition.V1, ("conditional (-tara)", "past", "negative")
+            ),
+        ),
         ("買わなかった", Candidate("買う", Condition.V5U, ("past", "negative"))),
         ("買わなくて", Candidate("買う", Condition.V5U, ("te-form", "negative"))),
+        (
+            "飲まなければ",
+            Candidate("飲む", Condition.V5M, ("conditional (-ba)", "negative")),
+        ),
+        (
+            "飲まなかったら",
+            Candidate(
+                "飲む", Condition.V5M, ("conditional (-tara)", "past", "negative")
+            ),
+        ),
         (
             "行かなかった",
             Candidate("行く", Condition.V5K | Condition.V5K_S, ("past", "negative")),
@@ -218,6 +448,20 @@ def test_iku_uses_v5k_s_instead_of_v5k() -> None:
             "食べたくなくて",
             Candidate("食べる", Condition.V1, ("te-form", "negative", "desiderative")),
         ),
+        (
+            "食べたくなければ",
+            Candidate(
+                "食べる",
+                Condition.V1,
+                ("conditional (-ba)", "negative", "desiderative"),
+            ),
+        ),
+        (
+            "食べたかったら",
+            Candidate(
+                "食べる", Condition.V1, ("conditional (-tara)", "past", "desiderative")
+            ),
+        ),
         ("買いたかった", Candidate("買う", Condition.V5U, ("past", "desiderative"))),
         (
             "買いたくない",
@@ -239,6 +483,141 @@ def test_iku_uses_v5k_s_instead_of_v5k() -> None:
     ],
 )
 def test_chained_deinflection(surface: str, expected: Candidate) -> None:
+    results = deinflect(surface)
+    assert expected in results
+
+
+@pytest.mark.parametrize(
+    ("surface", "expected"),
+    [
+        # Long and short causative-passive
+        (
+            "食べさせられる",
+            Candidate("食べる", Condition.V1, ("passive/potential", "causative")),
+        ),
+        (
+            "食べさされる",
+            Candidate("食べる", Condition.V1, ("passive", "short causative")),
+        ),
+        (
+            "飲ませられる",
+            Candidate("飲む", Condition.V5M, ("passive/potential", "causative")),
+        ),
+        (
+            "飲まされる",
+            Candidate("飲む", Condition.V5M, ("passive", "short causative")),
+        ),
+        (
+            "買わされる",
+            Candidate("買う", Condition.V5U, ("passive", "short causative")),
+        ),
+        (
+            "書かされる",
+            Candidate(
+                "書く", Condition.V5K | Condition.V5K_S, ("passive", "short causative")
+            ),
+        ),
+        (
+            "行かされる",
+            Candidate(
+                "行く", Condition.V5K | Condition.V5K_S, ("passive", "short causative")
+            ),
+        ),
+        (
+            "話させられる",
+            Candidate("話す", Condition.V5S, ("passive/potential", "causative")),
+        ),
+        # Chaining on passive / potential / causative (verifies Condition.V1)
+        (
+            "食べられなかった",
+            Candidate(
+                "食べる", Condition.V1, ("past", "negative", "passive/potential")
+            ),
+        ),
+        (
+            "食べれなかった",
+            Candidate("食べる", Condition.V1, ("past", "negative", "potential")),
+        ),
+        (
+            "食べさせられませんでした",
+            Candidate(
+                "食べる",
+                Condition.V1,
+                ("polite negative past", "passive/potential", "causative"),
+            ),
+        ),
+        (
+            "飲まれなかった",
+            Candidate("飲む", Condition.V5M, ("past", "negative", "passive")),
+        ),
+        (
+            "飲めなかった",
+            Candidate("飲む", Condition.V5M, ("past", "negative", "potential")),
+        ),
+        (
+            "飲まされなかった",
+            Candidate(
+                "飲む",
+                Condition.V5M,
+                ("past", "negative", "passive", "short causative"),
+            ),
+        ),
+        (
+            "飲まされたら",
+            Candidate(
+                "飲む",
+                Condition.V5M,
+                ("conditional (-tara)", "past", "passive", "short causative"),
+            ),
+        ),
+        (
+            "飲まされれば",
+            Candidate(
+                "飲む",
+                Condition.V5M,
+                ("conditional (-ba)", "passive", "short causative"),
+            ),
+        ),
+        (
+            "飲まされなかったら",
+            Candidate(
+                "飲む",
+                Condition.V5M,
+                (
+                    "conditional (-tara)",
+                    "past",
+                    "negative",
+                    "passive",
+                    "short causative",
+                ),
+            ),
+        ),
+        (
+            "飲ませられてた",
+            Candidate(
+                "飲む",
+                Condition.V5M,
+                (
+                    "past",
+                    "short continuous",
+                    "te-form",
+                    "passive/potential",
+                    "causative",
+                ),
+            ),
+        ),
+        ("食べさせろ", Candidate("食べる", Condition.V1, ("imperative", "causative"))),
+        ("飲ませろ", Candidate("飲む", Condition.V5M, ("imperative", "causative"))),
+        (
+            "食べさせよう",
+            Candidate("食べる", Condition.V1, ("volitional", "causative")),
+        ),
+    ],
+)
+def test_voice_and_potential_chained_deinflection(
+    surface: str,
+    expected: Candidate,
+) -> None:
     results = deinflect(surface)
     assert expected in results
 
@@ -405,6 +784,19 @@ def test_continuous_forms(surface: str, expected: Candidate) -> None:
                 ("polite negative past", "continuous", "te-form"),
             ),
         ),
+        # Imperative & conditional on continuous
+        (
+            "待ってろ",
+            Candidate(
+                "待つ", Condition.V5T, ("imperative", "short continuous", "te-form")
+            ),
+        ),
+        (
+            "飲んでいれば",
+            Candidate(
+                "飲む", Condition.V5M, ("conditional (-ba)", "continuous", "te-form")
+            ),
+        ),
         # Desiderative (4- and 5-step chains)
         (
             "食べていたい",
@@ -445,6 +837,12 @@ def test_continuous_chained_conjugations(surface: str, expected: Candidate) -> N
         (
             "食べてしまった",
             Candidate("食べる", Condition.V1, ("past", "completion/regret", "te-form")),
+        ),
+        (
+            "食べてしまおう",
+            Candidate(
+                "食べる", Condition.V1, ("volitional", "completion/regret", "te-form")
+            ),
         ),
         (
             "食べちゃう",
@@ -549,6 +947,12 @@ def test_shimau_and_chau_forms(surface: str, expected: Candidate) -> None:
             Candidate("食べる", Condition.V1, ("short preparatory", "te-form")),
         ),
         (
+            "食べとけ",
+            Candidate(
+                "食べる", Condition.V1, ("imperative", "short preparatory", "te-form")
+            ),
+        ),
+        (
             "食べといた",
             Candidate("食べる", Condition.V1, ("past", "short preparatory", "te-form")),
         ),
@@ -628,29 +1032,54 @@ def test_te_form_auxiliary_preserves_intermediate_candidates() -> None:
         # V5K_S past/te-form (った/って -> く) must not trigger V5K preparatory (-とく)
         ("食べとった", "食べる", Condition.V1),
         ("食べとって", "食べる", Condition.V1),
-        # Voiced/unvoiced te-form mismatches must not resolve
+        # Voiced/unvoiced te-form and -tara mismatches must not resolve
         ("読んている", "読む", Condition.V5M),
         ("食べじゃった", "食べる", Condition.V1),
         ("読んとく", "読む", Condition.V5M),
+        ("読んたら", "読む", Condition.V5M),
+        ("食べだら", "食べる", Condition.V1),
+        # V5S must not use short causative (-さす / -さされる)
+        ("話さす", "話す", Condition.V5S),
+        ("話さされる", "話す", Condition.V5S),
     ],
 )
-def test_te_form_auxiliary_isolation(
+def test_rule_isolation_and_exclusions(
     surface: str,
     forbidden_text: str,
     forbidden_condition: Condition,
 ) -> None:
     results = deinflect(surface)
     assert not any(
-        c.text == forbidden_text and c.conditions == forbidden_condition
+        c.text == forbidden_text and bool(c.conditions & forbidden_condition)
         for c in results
     )
+
+
+def test_expected_grammatical_overlaps() -> None:
+    # 待て: V5T imperative vs V1 te-form
+    mate_results = deinflect("待て")
+    assert Candidate("待つ", Condition.V5T, ("imperative",)) in mate_results
+    assert Candidate("待る", Condition.V1, ("te-form",)) in mate_results
+
+    # 食べられた: V1 passive/potential vs V5R passive
+    taberareta_results = deinflect("食べられた")
+    assert (
+        Candidate("食べる", Condition.V1, ("past", "passive/potential"))
+        in taberareta_results
+    )
+    assert Candidate("食べる", Condition.V5R, ("past", "passive")) in taberareta_results
+
+    # 食べる: matches V5B potential (-べる -> -ぶ); dictionary lookup filters 食ぶ out
+    taberu_results = deinflect("食べる")
+    assert Candidate("食べる", Condition.NONE, ()) in taberu_results
+    assert Candidate("食ぶ", Condition.V5B, ("potential",)) in taberu_results
 
 
 def test_empty_input_returns_empty_tuple() -> None:
     assert deinflect("") == ()
 
 
-@pytest.mark.parametrize("word", ["食べる", "猫"])
+@pytest.mark.parametrize("word", ["飲む", "見る", "猫"])
 def test_uninflected_word_returns_only_original(word: str) -> None:
     assert deinflect(word) == (Candidate(word, Condition.NONE, ()),)
 
@@ -671,10 +1100,15 @@ def test_original_candidate_is_preserved_first() -> None:
         ("ません", ("る",)),
         ("ませんでした", ("る",)),
         ("ましょう", ("る",)),
+        ("よう", ("る",)),
+        ("れば", ("る",)),
+        ("ろ", ("る",)),
+        ("よ", ("る",)),
         ("たい", ("る",)),
         ("かった", ("い",)),
         ("くない", ("い",)),
         ("くて", ("い",)),
+        ("ければ", ("い",)),
         ("った", ("う", "つ", "る", "く")),
         ("って", ("う", "つ", "る", "く")),
         ("んだ", ("む", "ぶ", "ぬ")),
@@ -694,6 +1128,9 @@ def test_original_candidate_is_preserved_first() -> None:
         ("かない", ("く",)),
         ("がない", ("ぐ",)),
         ("さない", ("す",)),
+        ("おう", ("う",)),
+        ("たら", ("た",)),
+        ("だら", ("だ",)),
     ],
 )
 def test_suffix_without_stem_does_not_produce_empty_stem(
@@ -720,7 +1157,20 @@ def test_all_non_empty_stem_rules_reject_bare_suffix() -> None:
 
 @pytest.mark.parametrize(
     "surface",
-    ["ていた", "でいた", "てた", "でた", "ちゃった", "じゃった", "といた", "どいた"],
+    [
+        "ていた",
+        "でいた",
+        "てた",
+        "でた",
+        "てたら",
+        "でたら",
+        "ちゃった",
+        "じゃった",
+        "ちゃったら",
+        "といた",
+        "どいた",
+        "といたら",
+    ],
 )
 def test_bare_chained_auxiliaries_do_not_yield_empty_stem(surface: str) -> None:
     results = deinflect(surface)
@@ -735,6 +1185,8 @@ def test_bare_chained_auxiliaries_do_not_yield_empty_stem(surface: str) -> None:
         "食べていたくなかった",
         "食べちゃってる",
         "買っといた",
+        "飲まされなかったら",
+        "飲ませられてた",
     ],
 )
 def test_deinflect_returns_unique_text_condition_states(surface: str) -> None:
@@ -800,6 +1252,10 @@ def test_deinflect_preserves_same_text_with_different_conditions(
 
 
 def test_rules_invariants() -> None:
+    lexical = Condition.V1 | Condition.V5 | Condition.ADJ_I | Condition.ADJ_IX
+    internal = Condition.TE_FORM | Condition.PAST
+    assert (internal & lexical) == Condition.NONE
+
     assert len(RULES) > 0
     assert len(RULES) == len(set(RULES))
     for rule in RULES:
