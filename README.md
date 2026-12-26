@@ -4,15 +4,15 @@ A Japanese morphological deinflector and lexical scanner in pure Python, backed 
 
 Given an inflected Japanese word or an unsegmented sentence, `genkei` reverses chained conjugation rules via breadth-first search (BFS) with bitmask part-of-speech constraints to recover dictionary forms (*genkei*), and segments continuous text into candidate dictionary matches.
 
-> **Status:** Milestones 1–2 complete (streaming JMdict parser, NFKC-normalized lookup index, `genkei lookup` CLI, and BFS deinflection engine). Milestone 3 (dictionary-validated deinflected lookup, greedy scanner, and heuristic mini-Viterbi segmenter) is next.
+> **Status:** Milestone 1 complete (streaming JMdict parser, NFKC-normalized lookup index, and exact `genkei lookup` CLI). Milestone 2 in progress (BFS deinflection engine and rule table implemented; dictionary-validated lookup and CLI wiring remaining to complete M2).
 
 ## Highlights
 
 - **Streaming JMdict parser:** Constant-memory XML ingestion via `xml.etree.ElementTree.iterparse`, with DTD entity resolution via `xml.parsers.expat` so `Entry.pos` preserves canonical short JMdict codes (e.g. `v1`, `v5r`, `adj-i`).
 - **NFKC-normalized index:** Native `dict`-backed lookup index normalizing Unicode forms (NFD dakuten, half-width katakana, full-width ASCII) at both index and query time.
-- **Declarative BFS deinflection engine:** Language-agnostic breadth-first search over `(text, Condition)` states with `enum.Flag` POS bitmasks, internal chaining states (`TE_FORM`, `PAST`), table-generated godan rules, and a non-expanding length invariant guaranteeing finite termination. Covers ichidan, godan (including `v5k-s` and `v5aru`), *i*-adjectives (`adj-i`, `adj-ix`), core irregulars (`する`, `来る`/`くる`), voice/potential (including short causative-passive), volitional, imperative, conditionals (`-ば`, `-たら`), and continuous/completion/preparatory auxiliaries.
+- **Rule-driven BFS deinflection engine:** Declarative breadth-first search over `(text, Condition)` states with `enum.Flag` POS bitmasks, internal chaining states (`TE_FORM`, `PAST`), table-generated godan rules, and a non-expanding length invariant guaranteeing finite termination. Covers ichidan, godan (including `v5k-s` and `v5aru`), *i*-adjectives (`adj-i`, `adj-ix`), core irregulars (`する`, `来る`/`くる`), voice/potential (including short causative-passive), volitional, imperative, conditionals (`-ば`, `-たら`), and continuous/completion/preparatory auxiliaries.
 - **Zero runtime dependencies:** Pure Python 3.13 standard library, strictly typed (`mypy --strict`), linted with `ruff`, and verified with `pytest` in CI.
-- **Planned (Milestone 3):** Dictionary-validated deinflected lookup, longest-match greedy scanning, heuristic mini-Viterbi lattice segmentation, and startup/storage optimization.
+- **Planned (Milestone 3):** Longest-match greedy scanner and minimum-cost path DAG segmenter.
 
 ## Setup & Dictionary Data
 
@@ -62,7 +62,7 @@ for candidate in deinflect("飲まされなかったら"):
     print(candidate.text, candidate.conditions)
 ```
 
-*(Dictionary-validated inflected lookup and `genkei scan` for unsegmented sentences will be wired into the CLI in Milestone 3.)*
+*(Dictionary-validated inflected lookup is being wired into `genkei lookup` to close Milestone 2; `genkei scan` for unsegmented sentences is planned for Milestone 3.)*
 
 ## Architecture
 
@@ -70,9 +70,9 @@ for candidate in deinflect("飲まされなかったら"):
 src/genkei/
 ├── dictionary.py   # Streaming JMdict XML parser, DTD code map, and NFKC index
 ├── rules.py        # Declarative deinflection rules, godan table generator, and POS bitmasks
-├── deinflector.py  # Language-agnostic BFS deinflection engine over (text, Condition) states
+├── deinflector.py  # Rule-driven BFS deinflection engine over (text, Condition) states
 ├── cli.py          # Command-line interface
-└── scanner.py      # (Planned — M3) Greedy baseline & heuristic mini-Viterbi segmenter
+└── scanner.py      # (Planned — M3) Greedy baseline & minimum-cost path DAG segmenter
 ```
 
 ## Scope & Known Limitations
@@ -84,21 +84,22 @@ src/genkei/
 - **Flattened senses:** Glosses and POS codes are merged at the entry level rather than grouped per `<sense>`. Lookup and deinflection remain simple, at the cost of dense single-line `gloss:` output in the CLI for polysemous words (e.g., `掛ける`). Grouping per sense later will need to account for JMdict's `<pos>` inheritance rule (a sense without `<pos>` inherits from the preceding one).
 - **No reading–kanji restrictions:** `re_restr` and `re_nokanji` links are dropped, so the CLI header lists all kanji and readings together without specifying which pairings are valid (e.g., `ＣＤプレーヤー` / `シーディープレーヤー`). Direct lookups on either form still resolve to the right entry.
 - **Unmarked search-only forms (`sK`):** Search-only kanji variants are indexed so non-standard spellings remain searchable, though the CLI currently displays them alongside regular spellings without distinguishing them.
-- **Priority tags deferred to M3:** `ke_pri` and `re_pri` markers are not yet extracted, so lookups return entries in dictionary order. Extracting them is planned for Milestone 3 to rank homophones (e.g., `こう`) and score paths in the mini-Viterbi segmenter.
-- **Strict NFKC-only lookup normalization:** Indexed forms and queries are normalized with Unicode NFKC only (unifying full-width/half-width forms, decomposed marks, and compatibility characters). Lookups remain exact otherwise — no katakana/hiragana folding, Latin case folding, or whitespace trimming is performed.
+- **Priority tags deferred to M3:** `ke_pri` and `re_pri` markers are not yet extracted, so lookups return entries in dictionary order. Extracting them is planned for Milestone 3 to rank homophones (e.g., `こう`) and score paths in the minimum-cost DAG segmenter.
+- **Strict NFKC-only lookup normalization:** Indexed forms and queries in `Dictionary.lookup` are normalized with Unicode NFKC only (unifying full-width/half-width forms, decomposed marks, and compatibility characters). Lookups remain exact otherwise — no katakana/hiragana folding, Latin case folding, or whitespace trimming is performed.
 
-### Deinflection Engine (M2)
+### Deinflection Engine (M2 — in progress)
 
-The deinflector targets modern standard conjugations and keeps the rule set strictly decoupled from dictionary storage:
+The deinflector targets modern standard conjugations and is currently being wired to the dictionary layer:
 
-- **Unvalidated candidates (filtering deferred to M3):** `deinflect()` operates purely on surface strings and `Condition` bitmasks without querying JMdict. Expected grammatical overlaps (e.g., `待て` yielding both `待つ` (`V5T`) and `待る` (`V1`), or `食べる` matching `食ぶ` (`V5B` potential)) and internal states (`TE_FORM`, `PAST`) are preserved for the lookup layer to filter via bitwise `&` against real dictionary entries.
-- **Colloquial contractions deferred:** Fused *te*-form auxiliaries (`てる`/`でる`, `ちゃう`/`じゃう`, `とく`/`どく`) are supported, while standalone colloquial contractions (`-なきゃ`/`-なくちゃ`, `-りゃ`, negative `-ん`, `-ちまう`) are out of scope for M2.
-- **Out-of-scope inflections & literary classes:** Literary `-する` (`vs-s`, e.g., `愛する` → `愛さない`), `-ずる` (`vz`, e.g., `信ずる`), `v5r-i` (`ある` → `ない`), `-たり`/`-だり`, adverbial `-く`, negative `-ず`, and *masu*-stem compounds (`-なさい`, `-すぎる`, `-そう`, `-ながら`) are not currently modeled. Multi-word constructions without phonetic fusion (`食べてみる`, `食べないで`, `高いです`) are intentionally left to the scanner rather than folded into deinflection rules.
-- **Non-expanding rule invariant:** Every rule in `RULES` satisfies `len(replacement_suffix) <= len(match_suffix)`, which combines with the BFS `visited` set to guarantee a finite state space and unconditional termination. Adding length-expanding contractions later (e.g., `-ん` → `-ない`) will require introducing an explicit depth or length bound.
+- **Unvalidated candidates (dictionary wiring in progress):** `deinflect()` currently operates on surface strings and `Condition` bitmasks without querying JMdict. Expected grammatical overlaps (e.g., `待て` yielding both `待つ` (`V5T`) and `待る` (`V1`), or `食べる` matching `食ぶ` (`V5B` potential)) and internal states (`TE_FORM`, `PAST`) are still returned directly until the dictionary-validation layer is wired in.
+- **No input normalization in `deinflect()` yet:** Unlike `Dictionary.lookup`, `deinflect()` does not currently normalize input (e.g., NFD combining dakuten). Normalization boundaries are being finalized before Milestone 3.
+- **Colloquial contractions deferred:** Fused *te*-form auxiliaries (`てる`/`でる`, `ちゃう`/`じゃう`, `とく`/`どく`) are supported, while standalone colloquial contractions (`-なきゃ`/`-なくちゃ`, `-りゃ`, negative `-ん`, `-ちまう`) are currently out of scope.
+- **Unmodeled inflections & classes:** Standalone *masu*-stem (`連用形`), `v5r-i` (`ある`), `vs-s` (`関する`, `愛する`), `-ずる` (`vz`), `vs` noun compounds (`勉強した` → `勉強`), polite copula `でした`, `-たり`/`-だり`, adverbial `-く`, negative `-ず`, and *masu*-stem compounds (`-なさい`, `-すぎる`, `-そう`, `-ながら`) are not yet modeled. Multi-word constructions without phonetic fusion (`食べてみる`, `食べないで`, `高いです`) are left to the scanner.
+- **Non-expanding rule invariant:** Every rule in `RULES` satisfies `len(replacement_suffix) <= len(match_suffix)`, which combines with the BFS `visited` set to guarantee a finite state space and unconditional termination. Adding length-expanding rules later (e.g., `-ん` → `-ない`) will require an explicit depth or length bound.
 
 ## Benchmarks
 
-Measured locally against the full `JMdict_e` XML (~214k entries) for a single cold CLI lookup (`genkei lookup 食べる`), including process startup, XML parsing, and index construction. This serves as the baseline for future startup and indexing optimizations.
+Measured locally against `data/JMdict_e` (219,537 entries; JMdict creation date `2026-12-20`, SHA-256 prefix `273edc271b0d`) for a single cold CLI lookup (`genkei lookup 食べる`), including process startup, XML parsing, and index construction. This serves as the baseline for future optimizations.
 
 | Milestone | Backend | Cold lookup time | Peak RSS | Notes |
 | --- | --- | --- | --- | --- |
@@ -126,7 +127,7 @@ uv run pytest
 
 ## Acknowledgements
 
-- Architecture inspired by [Yomitan](https://github.com/yomidevs/yomitan); deinflection rules and implementation written from scratch.
+- Architecture inspired by [Yomitan](https://github.com/yomidevs/yomitan) (independent implementation; no GPL-3.0 code or rule tables copied).
 - Dictionary data sourced from [JMdict](https://www.edrdg.org/jmdict/j_jmdict.html) by the Electronic Dictionary Research and Development Group (EDRDG), used under CC BY-SA 4.0.
 
 ## License
