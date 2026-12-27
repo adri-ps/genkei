@@ -23,7 +23,7 @@ JMdict is not bundled in this repository. Download the English-only edition (`JM
 ```bash
 uv sync
 mkdir -p data
-curl -fL [http://ftp.edrdg.org/pub/Nihongo/JMdict_e.gz](http://ftp.edrdg.org/pub/Nihongo/JMdict_e.gz) -o data/JMdict_e.gz
+curl -fL http://ftp.edrdg.org/pub/Nihongo/JMdict_e.gz -o data/JMdict_e.gz
 gunzip data/JMdict_e.gz
 ```
 
