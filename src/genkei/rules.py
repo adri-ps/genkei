@@ -7,7 +7,9 @@ class Condition(Flag):
     NONE = 0
     ADJ_I = auto()
     ADJ_IX = auto()
+    COP = auto()
     V1 = auto()
+    V1_S = auto()
     V5ARU = auto()
     V5B = auto()
     V5G = auto()
@@ -20,12 +22,16 @@ class Condition(Flag):
     V5T = auto()
     V5U = auto()
     VK = auto()
+    VS = auto()
     VS_I = auto()
     # Internal states
     TE_FORM = auto()
     PAST = auto()
     # Composite masks
     V5 = V5ARU | V5B | V5G | V5K | V5M | V5N | V5R | V5S | V5T | V5U | V5K_S
+
+
+INTERNAL_CONDITIONS: Condition = Condition.TE_FORM | Condition.PAST
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,23 +45,88 @@ class Rule:
 
 
 ICHIDAN_RULES: tuple[Rule, ...] = (
-    Rule("past", Condition.PAST, Condition.V1, "た", "る"),
-    Rule("te-form", Condition.TE_FORM, Condition.V1, "て", "る"),
-    Rule("negative", Condition.ADJ_I, Condition.V1, "ない", "る"),
-    Rule("polite present", Condition.NONE, Condition.V1, "ます", "る"),
-    Rule("polite past", Condition.NONE, Condition.V1, "ました", "る"),
-    Rule("polite negative present", Condition.NONE, Condition.V1, "ません", "る"),
-    Rule("polite negative past", Condition.NONE, Condition.V1, "ませんでした", "る"),
-    Rule("polite volitional", Condition.NONE, Condition.V1, "ましょう", "る"),
-    Rule("volitional", Condition.NONE, Condition.V1, "よう", "る"),
-    Rule("conditional (-ba)", Condition.NONE, Condition.V1, "れば", "る"),
+    Rule("past", Condition.PAST, Condition.V1 | Condition.V1_S, "た", "る"),
+    Rule("te-form", Condition.TE_FORM, Condition.V1 | Condition.V1_S, "て", "る"),
+    Rule("negative", Condition.ADJ_I, Condition.V1 | Condition.V1_S, "ない", "る"),
+    Rule(
+        "polite present",
+        Condition.NONE,
+        Condition.V1 | Condition.V1_S,
+        "ます",
+        "る",
+    ),
+    Rule(
+        "polite past",
+        Condition.NONE,
+        Condition.V1 | Condition.V1_S,
+        "ました",
+        "る",
+    ),
+    Rule(
+        "polite negative present",
+        Condition.NONE,
+        Condition.V1 | Condition.V1_S,
+        "ません",
+        "る",
+    ),
+    Rule(
+        "polite negative past",
+        Condition.NONE,
+        Condition.V1 | Condition.V1_S,
+        "ませんでした",
+        "る",
+    ),
+    Rule(
+        "polite volitional",
+        Condition.NONE,
+        Condition.V1 | Condition.V1_S,
+        "ましょう",
+        "る",
+    ),
+    Rule("volitional", Condition.NONE, Condition.V1 | Condition.V1_S, "よう", "る"),
+    Rule(
+        "conditional (-ba)",
+        Condition.NONE,
+        Condition.V1 | Condition.V1_S,
+        "れば",
+        "る",
+    ),
     Rule("imperative", Condition.NONE, Condition.V1, "ろ", "る"),
     Rule("imperative", Condition.NONE, Condition.V1, "よ", "る"),
-    Rule("desiderative", Condition.ADJ_I, Condition.V1, "たい", "る"),
-    Rule("passive/potential", Condition.V1, Condition.V1, "られる", "る"),
-    Rule("potential", Condition.V1, Condition.V1, "れる", "る"),
-    Rule("causative", Condition.V1, Condition.V1, "させる", "る"),
-    Rule("short causative", Condition.V5S, Condition.V1, "さす", "る"),
+    Rule(
+        "desiderative",
+        Condition.ADJ_I,
+        Condition.V1 | Condition.V1_S,
+        "たい",
+        "る",
+    ),
+    Rule(
+        "passive/potential",
+        Condition.V1,
+        Condition.V1 | Condition.V1_S,
+        "られる",
+        "る",
+    ),
+    Rule("potential", Condition.V1, Condition.V1 | Condition.V1_S, "れる", "る"),
+    Rule("causative", Condition.V1, Condition.V1 | Condition.V1_S, "させる", "る"),
+    Rule(
+        "short causative",
+        Condition.V5S,
+        Condition.V1 | Condition.V1_S,
+        "さす",
+        "る",
+    ),
+)
+
+V1_S_RULES: tuple[Rule, ...] = (
+    Rule(
+        "imperative",
+        Condition.NONE,
+        Condition.V1_S,
+        "くれ",
+        "くれる",
+        allow_empty_stem=True,
+    ),
 )
 
 AUXILIARY_RULES: tuple[Rule, ...] = (
@@ -352,6 +423,8 @@ SURU_RULES: tuple[Rule, ...] = (
         "する",
         allow_empty_stem=True,
     ),
+    # Compound noun + する (vs); non-empty stem prevents bare する -> ""
+    Rule("suru-verb", Condition.VS_I, Condition.VS, "する", ""),
 )
 
 
@@ -533,12 +606,74 @@ ADJ_I_RULES: tuple[Rule, ...] = (
     ),
 )
 
+COPULA_RULES: tuple[Rule, ...] = (
+    Rule("past", Condition.PAST, Condition.COP, "だった", "だ", allow_empty_stem=True),
+    Rule(
+        "negative",
+        Condition.ADJ_I,
+        Condition.COP,
+        "じゃない",
+        "だ",
+        allow_empty_stem=True,
+    ),
+    Rule(
+        "negative",
+        Condition.ADJ_I,
+        Condition.COP,
+        "ではない",
+        "だ",
+        allow_empty_stem=True,
+    ),
+    Rule(
+        "conditional",
+        Condition.NONE,
+        Condition.COP,
+        "なら",
+        "だ",
+        allow_empty_stem=True,
+    ),
+    Rule(
+        "conditional (-ba)",
+        Condition.NONE,
+        Condition.COP,
+        "ならば",
+        "だ",
+        allow_empty_stem=True,
+    ),
+    Rule(
+        "presumptive",
+        Condition.NONE,
+        Condition.COP,
+        "だろう",
+        "だ",
+        allow_empty_stem=True,
+    ),
+    Rule(
+        "past",
+        Condition.PAST,
+        Condition.COP,
+        "でした",
+        "です",
+        allow_empty_stem=True,
+    ),
+    Rule(
+        "presumptive",
+        Condition.NONE,
+        Condition.COP,
+        "でしょう",
+        "です",
+        allow_empty_stem=True,
+    ),
+)
+
 RULES: tuple[Rule, ...] = (
     ICHIDAN_RULES
+    + V1_S_RULES
     + GODAN_RULES
     + V5ARU_RULES
     + SURU_RULES
     + KURU_RULES
     + ADJ_I_RULES
+    + COPULA_RULES
     + AUXILIARY_RULES
 )

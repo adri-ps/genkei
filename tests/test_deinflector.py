@@ -1,7 +1,8 @@
 import pytest
 
+from genkei._normalize import normalize
 from genkei.deinflector import Candidate, deinflect
-from genkei.rules import RULES, Condition, Rule
+from genkei.rules import INTERNAL_CONDITIONS, RULES, Condition, Rule
 
 
 def _matches(
@@ -1189,6 +1190,141 @@ def test_te_form_auxiliary_preserves_intermediate_candidates(
 
 
 @pytest.mark.parametrize(
+    ("surface", "expected_text", "expected_condition", "expected_rules"),
+    [
+        # Irregular imperative (standalone empty stem and compound)
+        ("くれ", "くれる", Condition.V1_S, ("imperative",)),
+        ("教えてくれ", "教えてくれる", Condition.V1_S, ("imperative",)),
+        # Regular ichidan paradigm inherited via V1 | V1_S
+        ("くれた", "くれる", Condition.V1_S, ("past",)),
+        ("くれて", "くれる", Condition.V1_S, ("te-form",)),
+        ("くれない", "くれる", Condition.V1_S, ("negative",)),
+        ("くれます", "くれる", Condition.V1_S, ("polite present",)),
+        ("くれました", "くれる", Condition.V1_S, ("polite past",)),
+        ("くれません", "くれる", Condition.V1_S, ("polite negative present",)),
+        ("くれませんでした", "くれる", Condition.V1_S, ("polite negative past",)),
+        ("くれましょう", "くれる", Condition.V1_S, ("polite volitional",)),
+        ("くれよう", "くれる", Condition.V1_S, ("volitional",)),
+        ("くれれば", "くれる", Condition.V1_S, ("conditional (-ba)",)),
+        ("くれたい", "くれる", Condition.V1_S, ("desiderative",)),
+        ("くれられる", "くれる", Condition.V1_S, ("passive/potential",)),
+        ("くれれる", "くれる", Condition.V1_S, ("potential",)),
+        ("くれさせる", "くれる", Condition.V1_S, ("causative",)),
+        ("くれさす", "くれる", Condition.V1_S, ("short causative",)),
+        # Chained forms
+        ("くれている", "くれる", Condition.V1_S, ("continuous", "te-form")),
+        ("くれていた", "くれる", Condition.V1_S, ("past", "continuous", "te-form")),
+        (
+            "くれなかったら",
+            "くれる",
+            Condition.V1_S,
+            ("conditional (-tara)", "past", "negative"),
+        ),
+        ("くれさせろ", "くれる", Condition.V1_S, ("imperative", "causative")),
+    ],
+)
+def test_v1_s_deinflection(
+    surface: str,
+    expected_text: str,
+    expected_condition: Condition,
+    expected_rules: tuple[str, ...],
+) -> None:
+    results = deinflect(surface)
+    assert _matches(results, expected_text, expected_condition, expected_rules)
+
+
+@pytest.mark.parametrize(
+    ("surface", "expected_text", "expected_condition", "expected_rules"),
+    [
+        ("勉強する", "勉強", Condition.VS, ("suru-verb",)),
+        ("勉強した", "勉強", Condition.VS, ("past", "suru-verb")),
+        ("勉強している", "勉強", Condition.VS, ("continuous", "te-form", "suru-verb")),
+        ("勉強しなかった", "勉強", Condition.VS, ("past", "negative", "suru-verb")),
+        (
+            "勉強させられなかったら",
+            "勉強",
+            Condition.VS,
+            (
+                "conditional (-tara)",
+                "past",
+                "negative",
+                "passive/potential",
+                "causative",
+                "suru-verb",
+            ),
+        ),
+    ],
+)
+def test_vs_noun_suru_deinflection(
+    surface: str,
+    expected_text: str,
+    expected_condition: Condition,
+    expected_rules: tuple[str, ...],
+) -> None:
+    results = deinflect(surface)
+    assert _matches(results, expected_text, expected_condition, expected_rules)
+
+
+@pytest.mark.parametrize(
+    ("surface", "expected_text", "expected_condition", "expected_rules"),
+    [
+        # Plain copula だ
+        ("だった", "だ", Condition.COP, ("past",)),
+        ("だったら", "だ", Condition.COP, ("conditional (-tara)", "past")),
+        ("じゃない", "だ", Condition.COP, ("negative",)),
+        ("じゃなかった", "だ", Condition.COP, ("past", "negative")),
+        ("じゃなくて", "だ", Condition.COP, ("te-form", "negative")),
+        ("じゃなければ", "だ", Condition.COP, ("conditional (-ba)", "negative")),
+        (
+            "じゃなかったら",
+            "だ",
+            Condition.COP,
+            ("conditional (-tara)", "past", "negative"),
+        ),
+        ("ではない", "だ", Condition.COP, ("negative",)),
+        ("ではなかった", "だ", Condition.COP, ("past", "negative")),
+        ("ではなくて", "だ", Condition.COP, ("te-form", "negative")),
+        ("ではなければ", "だ", Condition.COP, ("conditional (-ba)", "negative")),
+        (
+            "ではなかったら",
+            "だ",
+            Condition.COP,
+            ("conditional (-tara)", "past", "negative"),
+        ),
+        ("なら", "だ", Condition.COP, ("conditional",)),
+        ("ならば", "だ", Condition.COP, ("conditional (-ba)",)),
+        ("だろう", "だ", Condition.COP, ("presumptive",)),
+        # Polite copula です
+        ("でした", "です", Condition.COP, ("past",)),
+        ("でしたら", "です", Condition.COP, ("conditional (-tara)", "past")),
+        ("でしょう", "です", Condition.COP, ("presumptive",)),
+    ],
+)
+def test_copula_deinflection(
+    surface: str,
+    expected_text: str,
+    expected_condition: Condition,
+    expected_rules: tuple[str, ...],
+) -> None:
+    results = deinflect(surface)
+    assert _matches(results, expected_text, expected_condition, expected_rules)
+
+
+def test_documented_edge_cases() -> None:
+    # ある (v5r-i) shares the regular v5r past form あった;
+    #  its negative ない is a separate lemma
+    assert _matches(deinflect("あった"), "ある", Condition.V5R, ("past",))
+    # Recursive passive/potential chaining on V1 is a known
+    #  over-generation resolved by context
+    assert _matches(
+        deinflect("食べられられる"),
+        "食べる",
+        Condition.V1,
+        ("passive/potential", "passive/potential"),
+    )
+
+
+@pytest.mark.parametrize(
     ("surface", "forbidden_text", "forbidden_condition"),
     [
         # i-adjectives (くて/よくて) must not chain into TE_FORM verb auxiliaries
@@ -1204,7 +1340,7 @@ def test_te_form_auxiliary_preserves_intermediate_candidates(
         ("読んとく", "読む", Condition.V5M),
         ("読んたら", "読む", Condition.V5M),
         ("食べだら", "食べる", Condition.V1),
-        # V5S must not use short causative (-さす / -さされる)
+        # Short causative (-さす / -さされる) on V5S is intentionally out of scope
         ("話さす", "話す", Condition.V5S),
         ("話さされる", "話す", Condition.V5S),
         # Irregular verbs must not accept regular godan patterns
@@ -1229,6 +1365,16 @@ def test_te_form_auxiliary_preserves_intermediate_candidates(
         ("食べった", "食べる", Condition.V1),
         ("走た", "走る", Condition.V5R),
         ("いかった", "いい", Condition.ADJ_IX),
+        # V1 and V1_S must stay isolated on imperative forms
+        ("くれ", "くれる", Condition.V1),
+        ("食べろ", "食べる", Condition.V1_S),
+        ("食べよ", "食べる", Condition.V1_S),
+        ("くれろ", "くれる", Condition.V1_S),
+        ("くれよ", "くれる", Condition.V1_S),
+        # VS must not strip する from non-VS_I stems or leave an empty stem
+        ("かすった", "か", Condition.VS),
+        ("する", "", Condition.VS),
+        ("した", "", Condition.VS),
     ],
 )
 def test_rule_isolation_and_exclusions(
@@ -1490,18 +1636,21 @@ def test_deinflect_preserves_same_text_with_different_conditions() -> None:
 
 
 def test_rules_invariants() -> None:
-    internal = Condition.TE_FORM | Condition.PAST
-    lexical = ~internal
+    lexical = ~INTERNAL_CONDITIONS
 
     assert len(RULES) > 0
     assert len(RULES) == len(set(RULES))
     for rule in RULES:
         assert rule.name != ""
         assert rule.match_suffix != ""
+        assert rule.match_suffix == normalize(rule.match_suffix)
+        assert rule.replacement_suffix == normalize(rule.replacement_suffix)
         assert rule.conditions_out != Condition.NONE
         assert not (
-            (rule.conditions_out & internal) and (rule.conditions_out & lexical)
+            (rule.conditions_out & INTERNAL_CONDITIONS)
+            and (rule.conditions_out & lexical)
         )
         if rule.allow_empty_stem:
             assert rule.replacement_suffix != ""
-        assert len(rule.replacement_suffix) <= len(rule.match_suffix)
+        if len(rule.replacement_suffix) > len(rule.match_suffix):
+            assert rule.conditions_in == Condition.NONE
