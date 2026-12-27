@@ -1,4 +1,3 @@
-import unicodedata
 import xml.etree.ElementTree as ET
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
@@ -6,11 +5,9 @@ from pathlib import Path
 from typing import Self
 from xml.parsers import expat
 
+from genkei._normalize import normalize
+
 _XML_LANG = "{http://www.w3.org/XML/1998/namespace}lang"
-
-
-def _normalize(text: str) -> str:
-    return unicodedata.normalize("NFKC", text)
 
 
 @dataclass(frozen=True, slots=True)
@@ -32,7 +29,7 @@ class Dictionary:
         for entry in entries:
             # Avoid indexing the same entry twice if kanji and reading match
             for key in dict.fromkeys(
-                _normalize(k) for k in (*entry.kanji, *entry.readings)
+                normalize(k) for k in (*entry.kanji, *entry.readings)
             ):
                 temp.setdefault(key, []).append(entry)
         self._index: dict[str, tuple[Entry, ...]] = {
@@ -52,7 +49,7 @@ class Dictionary:
             perform kana folding (katakana/hiragana), Latin case folding, or
             whitespace trimming.
         """
-        return self._index.get(_normalize(term), ())
+        return self._index.get(normalize(term), ())
 
 
 def parse_jmdict(path: Path) -> Iterator[Entry]:
