@@ -1304,10 +1304,12 @@ def test_deinflect_nfkc_expanding_compatibility_character() -> None:
     # Single compatibility char expands under NFKC (1 -> 4 chars)
     assert deinflect("㌀") == (Candidate("アパート", Condition.NONE, ()),)
 
+
 @pytest.mark.parametrize(
     ("raw_surface", "normalized_surface"),
     [
-        # Half-width katakana normalizes to full-width, but no katakana->hiragana folding
+        # Half-width katakana normalizes to full-width,
+        # but no katakana->hiragana folding
         ("ﾀﾍﾞﾀ", "タベタ"),
         # Trailing whitespace is preserved (no implicit strip)
         ("食べた ", "食べた "),
@@ -1326,6 +1328,7 @@ def test_deinflect_results_are_ordered_by_chain_length() -> None:
     chain_lengths = [len(c.applied_rules) for c in results]
     assert chain_lengths[0] == 0
     assert chain_lengths == sorted(chain_lengths)
+
 
 @pytest.mark.parametrize(
     ("suffix_only", "forbidden_texts"),
