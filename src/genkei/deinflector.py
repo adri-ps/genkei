@@ -1,7 +1,8 @@
 from collections import deque
 from dataclasses import dataclass
 
-from genkei.rules import RULES, Condition
+from genkei._normalize import normalize
+from genkei.rules import RULES, Condition, Rule
 
 
 @dataclass(frozen=True, slots=True)
@@ -11,10 +12,24 @@ class Candidate:
     applied_rules: tuple[str, ...]
 
 
-def deinflect(text: str) -> tuple[Candidate, ...]:
+def deinflect(
+    text: str,
+    *,
+    rules: tuple[Rule, ...] = RULES,
+) -> tuple[Candidate, ...]:
+    """Generate deinflection candidates for *text* via BFS over *rules*.
+
+    Input is normalized via ``genkei._normalize.normalize`` (NFKC) before
+    matching, so ``results[0].text`` is the normalized form of *text*.
+    Any custom ``rules`` table must already have NFKC-normalized suffixes.
+
+    Results are returned in BFS order: the normalized input first
+    (``len(applied_rules) == 0``), followed by candidates in non-decreasing
+    order of ``len(applied_rules)``.
+    """
+    text = normalize(text)
     if not text:
         return ()
-
     initial = Candidate(text, Condition.NONE, ())
     visited: set[tuple[str, Condition]] = {(initial.text, initial.conditions)}
     queue: deque[Candidate] = deque([initial])
@@ -22,7 +37,7 @@ def deinflect(text: str) -> tuple[Candidate, ...]:
 
     while queue:
         current = queue.popleft()
-        for rule in RULES:
+        for rule in rules:
             if (
                 (
                     current.conditions == Condition.NONE

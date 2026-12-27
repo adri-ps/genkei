@@ -68,6 +68,7 @@ for candidate in deinflect("飲まされなかったら"):
 
 ```text
 src/genkei/
+├── _normalize.py   # Shared Unicode NFKC normalization policy
 ├── dictionary.py   # Streaming JMdict XML parser, DTD code map, and NFKC index
 ├── rules.py        # Declarative deinflection rules, godan table generator, and POS bitmasks
 ├── deinflector.py  # Rule-driven BFS deinflection engine over (text, Condition) states
@@ -89,10 +90,9 @@ src/genkei/
 
 ### Deinflection Engine (M2 — in progress)
 
-The deinflector targets modern standard conjugations and is currently being wired to the dictionary layer:
+The deinflector shares the same NFKC-only normalization policy as `Dictionary.lookup` (via `_normalize.py`), targets modern standard conjugations, and is currently being wired to the dictionary layer:
 
 - **Unvalidated candidates (dictionary wiring in progress):** `deinflect()` currently operates on surface strings and `Condition` bitmasks without querying JMdict. Expected grammatical overlaps (e.g., `待て` yielding both `待つ` (`V5T`) and `待る` (`V1`), or `食べる` matching `食ぶ` (`V5B` potential)) and internal states (`TE_FORM`, `PAST`) are still returned directly until the dictionary-validation layer is wired in.
-- **No input normalization in `deinflect()` yet:** Unlike `Dictionary.lookup`, `deinflect()` does not currently normalize input (e.g., NFD combining dakuten). Normalization boundaries are being finalized before Milestone 3.
 - **Colloquial contractions deferred:** Fused *te*-form auxiliaries (`てる`/`でる`, `ちゃう`/`じゃう`, `とく`/`どく`) are supported, while standalone colloquial contractions (`-なきゃ`/`-なくちゃ`, `-りゃ`, negative `-ん`, `-ちまう`) are currently out of scope.
 - **Unmodeled inflections & classes:** Standalone *masu*-stem (`連用形`), `v5r-i` (`ある`), `vs-s` (`関する`, `愛する`), `-ずる` (`vz`), `vs` noun compounds (`勉強した` → `勉強`), polite copula `でした`, `-たり`/`-だり`, adverbial `-く`, negative `-ず`, and *masu*-stem compounds (`-なさい`, `-すぎる`, `-そう`, `-ながら`) are not yet modeled. Multi-word constructions without phonetic fusion (`食べてみる`, `食べないで`, `高いです`) are left to the scanner.
 - **Non-expanding rule invariant:** Every rule in `RULES` satisfies `len(replacement_suffix) <= len(match_suffix)`, which combines with the BFS `visited` set to guarantee a finite state space and unconditional termination. Adding length-expanding rules later (e.g., `-ん` → `-ない`) will require an explicit depth or length bound.
