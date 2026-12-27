@@ -1312,10 +1312,10 @@ def test_copula_deinflection(
 
 def test_documented_edge_cases() -> None:
     # ある (v5r-i) shares the regular v5r past form あった;
-    #  its negative ない is a separate lemma
+    # its negative ない is a separate lemma
     assert _matches(deinflect("あった"), "ある", Condition.V5R, ("past",))
-    # Recursive passive/potential chaining on V1 is a known
-    #  over-generation resolved by context
+    # Unconstrained V1 -> V1 stacking is consciously accepted in v0.1.0
+    # (not resolved downstream)
     assert _matches(
         deinflect("食べられられる"),
         "食べる",
