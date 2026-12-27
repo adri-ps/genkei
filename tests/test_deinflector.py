@@ -328,6 +328,12 @@ def test_godan_voice_and_potential_deinflection(
             ("past", "continuous", "te-form"),
         ),
         ("なさらなかった", "なさる", Condition.V5ARU, ("past", "negative")),
+        ("おっしゃろう", "おっしゃる", Condition.V5ARU, ("volitional",)),
+        ("おっしゃりたい", "おっしゃる", Condition.V5ARU, ("desiderative",)),
+        ("おっしゃられる", "おっしゃる", Condition.V5ARU, ("passive",)),
+        ("おっしゃれる", "おっしゃる", Condition.V5ARU, ("potential",)),
+        ("おっしゃらせる", "おっしゃる", Condition.V5ARU, ("causative",)),
+        ("おっしゃらす", "おっしゃる", Condition.V5ARU, ("short causative",)),
     ],
 )
 def test_v5aru_deinflection(
@@ -614,6 +620,8 @@ def test_tara_preserves_intermediate_past_candidate(
             Condition.V5K_S,
             ("conditional (-tara)", "past"),
         ),
+        ("行って", "行く", Condition.V5K_S, Condition.V5K, ("te-form",)),
+        ("書いて", "書く", Condition.V5K, Condition.V5K_S, ("te-form",)),
     ],
 )
 def test_iku_uses_v5k_s_instead_of_v5k(
@@ -1151,6 +1159,7 @@ def test_shimau_and_chau_forms(
             Condition.V5G,
             ("past", "short preparatory", "te-form"),
         ),
+        ("読んでおく", "読む", Condition.V5M, ("preparatory", "te-form")),
     ],
 )
 def test_oku_and_toku_forms(
@@ -1206,9 +1215,21 @@ def test_te_form_auxiliary_preserves_intermediate_candidates(
         ("さない", "する", Condition.VS_I),
         # V5R and V5ARU must stay isolated on polite and imperative forms
         ("走います", "走る", Condition.V5R),
+        ("走いました", "走る", Condition.V5R),
+        ("走いません", "走る", Condition.V5R),
+        ("走いませんでした", "走る", Condition.V5R),
+        ("走いましょう", "走る", Condition.V5R),
         ("帰い", "帰る", Condition.V5R),
         ("くださります", "くださる", Condition.V5ARU),
+        ("くださりました", "くださる", Condition.V5ARU),
+        ("くださりません", "くださる", Condition.V5ARU),
+        ("くださりませんでした", "くださる", Condition.V5ARU),
+        ("くださりましょう", "くださる", Condition.V5ARU),
         ("くだされ", "くださる", Condition.V5ARU),
+        # Same-ending classes (る and い) must stay isolated on divergent forms
+        ("食べった", "食べる", Condition.V1),
+        ("走た", "走る", Condition.V5R),
+        ("いかった", "いい", Condition.ADJ_IX),
     ],
 )
 def test_rule_isolation_and_exclusions(
