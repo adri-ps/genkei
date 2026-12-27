@@ -1,10 +1,10 @@
 from functools import reduce
 from operator import or_
-from pathlib import Path
 
 import pytest
 
-from genkei.dictionary import parse_jmdict
+from genkei.deinflector import deinflect
+from genkei.dictionary import Entry
 from genkei.pos import (
     KNOWN_POS_TAGS,
     NON_INFLECTING_POS,
@@ -13,8 +13,6 @@ from genkei.pos import (
     pos_to_condition,
 )
 from genkei.rules import INTERNAL_CONDITIONS, Condition
-
-JMDICT_PATH = Path("data/JMdict_e")
 
 
 def test_pos_buckets_are_pairwise_disjoint() -> None:
@@ -53,9 +51,8 @@ def test_v1_s_is_isolated_from_v1() -> None:
         (("v5r-i",), Condition.V5R),
         (("v1-s",), Condition.V1_S),
         (("cop",), Condition.COP),
-        # Unmodeled inflecting tags map to NONE
-        (("vs-s",), Condition.NONE),
-        (("v5u-s",), Condition.NONE),
+        (("vs-s",), Condition.VS_I),
+        (("v5u-s",), Condition.V5U),
         # Unknown / future JMdict tags contribute Condition.NONE (tolerant policy)
         (("future-pos-tag",), Condition.NONE),
         (("v1", "future-pos-tag"), Condition.V1),
@@ -65,23 +62,34 @@ def test_pos_to_condition(pos_tags: tuple[str, ...], expected: Condition) -> Non
     assert pos_to_condition(pos_tags) == expected
 
 
-@pytest.mark.slow
-@pytest.mark.skipif(not JMDICT_PATH.exists(), reason="data/JMdict_e not available")
-def test_jmdict_pos_audit() -> None:
-    observed_pos: set[str] = set()
-    unmapped_cop = 0
+def test_vs_s_alias_matches_kanshite() -> None:
+    entry_mask = pos_to_condition(("vs-s",))
+    assert any(
+        c.text == "関する" and (c.conditions & entry_mask) for c in deinflect("関して")
+    )
 
-    for entry in parse_jmdict(JMDICT_PATH):
+
+@pytest.mark.slow
+def test_jmdict_pos_audit(jmdict_entries: tuple[Entry, ...]) -> None:
+    observed_pos: set[str] = set()
+    unmodeled_empty = 0
+
+    for entry in jmdict_entries:
         observed_pos.update(entry.pos)
-        if "cop" in entry.pos and pos_to_condition(entry.pos) == Condition.NONE:
-            unmapped_cop += 1
+        if pos_to_condition(
+            entry.pos
+        ) == Condition.NONE and not UNMODELED_INFLECTING_POS.isdisjoint(entry.pos):
+            unmodeled_empty += 1
 
     uncategorized = observed_pos - KNOWN_POS_TAGS
     assert not uncategorized, f"Uncategorized JMdict POS tags: {sorted(uncategorized)}"
 
     stale = KNOWN_POS_TAGS - observed_pos
     assert not stale, (
-        f"POS tags in KNOWN_POS_TAGS absent from JMdict_e: \
-        {sorted(stale)}"
+        f"POS tags in KNOWN_POS_TAGS absent from JMdict_e: {sorted(stale)}"
     )
-    assert unmapped_cop == 0
+
+    assert unmodeled_empty == 388, (
+        "Expected 388 unmodeled inflecting entries with empty mask, "
+        f"got {unmodeled_empty}"
+    )

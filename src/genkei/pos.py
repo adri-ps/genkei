@@ -6,9 +6,9 @@ from genkei.rules import Condition
 # Bucket 1: JMdict POS tags mapped to deinflector conditions.
 # - "v1-s" maps to Condition.V1_S alone (not V1 | V1_S) so V1-only imperatives
 #   (ろ/よ) do not validate 呉れる; the 15 shared ichidan rules already emit V1 | V1_S.
-# - "v5r-i" (ある) aliases to Condition.V5R because its modeled forms (あった,
-#   あって, あります, ...) match V5R and its irregular negative ない
-#   is a separate lemma.
+# - "v5r-i" (ある), "v5u-s" (問う), and "vs-s" (関する, 愛する) alias to V5R,
+#   V5U, and VS_I for their shared regular forms; only class-specific irregulars
+#   (ある negative ない as a separate lemma, 問うた/問うて, 愛さない) are unmodeled.
 POS_TO_CONDITION: Mapping[str, Condition] = MappingProxyType(
     {
         "adj-i": Condition.ADJ_I,
@@ -31,6 +31,8 @@ POS_TO_CONDITION: Mapping[str, Condition] = MappingProxyType(
         "vk": Condition.VK,
         "vs": Condition.VS,
         "vs-i": Condition.VS_I,
+        "vs-s": Condition.VS_I,
+        "v5u-s": Condition.V5U,
     }
 )
 
@@ -72,11 +74,9 @@ UNMODELED_INFLECTING_POS: frozenset[str] = frozenset(
         "v4r",
         "v4s",
         "v4t",
-        "v5u-s",
         "vn",
         "vr",
         "vs-c",
-        "vs-s",
         "vz",
     }
 )

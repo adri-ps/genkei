@@ -1,34 +1,19 @@
-from pathlib import Path
-
 import pytest
 
-from genkei.dictionary import Dictionary, parse_jmdict
+from genkei.dictionary import Dictionary, Entry
 
-JMDICT_PATH = Path(__file__).parent.parent / "data" / "JMdict_e"
-
-pytestmark = [
-    pytest.mark.slow,
-    pytest.mark.skipif(
-        not JMDICT_PATH.exists(),
-        reason="Real JMdict_e file not found in data/JMdict_e",
-    ),
-]
+pytestmark = pytest.mark.slow
 
 
-@pytest.fixture(scope="session")
-def real_dictionary() -> Dictionary:
-    return Dictionary.from_jmdict(JMDICT_PATH)
-
-
-def test_real_jmdict_satisfies_parser_invariants() -> None:
-    count = 0
+def test_real_jmdict_satisfies_parser_invariants(
+    jmdict_entries: tuple[Entry, ...],
+) -> None:
     has_kana_only = False
     has_multiple_kanji = False
     has_multiple_readings = False
     has_multiple_glosses = False
 
-    for entry in parse_jmdict(JMDICT_PATH):
-        count += 1
+    for entry in jmdict_entries:
         assert entry.id
         assert len(entry.readings) >= 1
         assert len(entry.pos) >= 1
@@ -43,7 +28,7 @@ def test_real_jmdict_satisfies_parser_invariants() -> None:
         if len(entry.glosses) > 1:
             has_multiple_glosses = True
 
-    assert count > 200_000
+    assert len(jmdict_entries) > 200_000
     assert has_kana_only
     assert has_multiple_kanji
     assert has_multiple_readings
@@ -51,15 +36,15 @@ def test_real_jmdict_satisfies_parser_invariants() -> None:
 
 
 def test_real_jmdict_maps_pos_entity_codes_and_indexes_entries(
-    real_dictionary: Dictionary,
+    jmdict_dictionary: Dictionary,
 ) -> None:
-    (taberu,) = real_dictionary.lookup("食べる")
+    (taberu,) = jmdict_dictionary.lookup("食べる")
     assert taberu.id == "1358280"
     assert "たべる" in taberu.readings
     assert "v1" in taberu.pos
     assert "to eat" in taberu.glosses
 
-    assert len(real_dictionary.lookup("はし")) >= 2
-    assert len(real_dictionary.lookup("きる")) >= 2
-    assert len(real_dictionary.lookup("する")) >= 1
-    assert real_dictionary.lookup("存在しない単語テスト") == ()
+    assert len(jmdict_dictionary.lookup("はし")) >= 2
+    assert len(jmdict_dictionary.lookup("きる")) >= 2
+    assert len(jmdict_dictionary.lookup("する")) >= 1
+    assert jmdict_dictionary.lookup("存在しない単語テスト") == ()
