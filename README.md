@@ -71,9 +71,10 @@ src/genkei/
 ├── _normalize.py   # Shared Unicode NFKC normalization policy
 ├── dictionary.py   # Streaming JMdict XML parser, DTD code map, and NFKC index
 ├── rules.py        # Declarative deinflection rules, godan table generator, and POS bitmasks
+├── pos.py          # JMdict POS-to-Condition mapping and three-bucket tag taxonomy
 ├── deinflector.py  # Rule-driven BFS deinflection engine over (text, Condition) states
 ├── cli.py          # Command-line interface
-└── scanner.py      # (Planned — M3) Greedy baseline & minimum-cost path DAG segmenter
+└── scanner.py      # (Planned — M3) Longest-match greedy scanner (DAG segmenter in v0.2)
 ```
 
 ## Scope & Known Limitations
