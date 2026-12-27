@@ -1,6 +1,5 @@
 import pytest
 
-from genkei import deinflector
 from genkei.deinflector import Candidate, deinflect
 from genkei.rules import RULES, Condition, Rule
 
@@ -1275,6 +1274,38 @@ def test_original_candidate_is_preserved_first() -> None:
 
 
 @pytest.mark.parametrize(
+    (
+        "raw_surface",
+        "normalized_surface",
+        "expected_text",
+        "expected_condition",
+        "expected_rules",
+    ),
+    [
+        # NFD combining dakuten shrinks length (4 -> 3 chars)
+        ("たへ\u3099た", "たべた", "たべる", Condition.V1, ("past",)),
+        # Half-width katakana with voiced mark shrinks length (6 -> 5 chars)
+        ("ｺﾋﾟｰした", "コピーした", "コピーする", Condition.VS_I, ("past",)),
+    ],
+)
+def test_deinflect_normalizes_input_with_nfkc(
+    raw_surface: str,
+    normalized_surface: str,
+    expected_text: str,
+    expected_condition: Condition,
+    expected_rules: tuple[str, ...],
+) -> None:
+    results = deinflect(raw_surface)
+    assert results[0] == Candidate(normalized_surface, Condition.NONE, ())
+    assert _matches(results, expected_text, expected_condition, expected_rules)
+
+
+def test_deinflect_nfkc_expanding_compatibility_character() -> None:
+    # Single compatibility char expands under NFKC (1 -> 4 chars)
+    assert deinflect("㌀") == (Candidate("アパート", Condition.NONE, ()),)
+
+
+@pytest.mark.parametrize(
     ("suffix_only", "forbidden_texts"),
     [
         ("た", ("る",)),
@@ -1385,25 +1416,23 @@ def test_deinflect_returns_unique_text_condition_states(surface: str) -> None:
     assert len(states) == len(set(states))
 
 
-def test_deinflect_handles_self_cycle(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_deinflect_handles_self_cycle() -> None:
     cyclic_rules = (Rule("self-loop", Condition.V1, Condition.V1, "る", "る"),)
-    monkeypatch.setattr(deinflector, "RULES", cyclic_rules)
 
-    results = deinflect("食べる")
+    results = deinflect("食べる", rules=cyclic_rules)
     assert results == (
         Candidate("食べる", Condition.NONE, ()),
         Candidate("食べる", Condition.V1, ("self-loop",)),
     )
 
 
-def test_deinflect_handles_multi_step_cycle(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_deinflect_handles_multi_step_cycle() -> None:
     cyclic_rules = (
         Rule("ta-to-ru", Condition.V1, Condition.V1, "た", "る"),
         Rule("ru-to-ta", Condition.V1, Condition.V1, "る", "た"),
     )
-    monkeypatch.setattr(deinflector, "RULES", cyclic_rules)
 
-    results = deinflect("食べた")
+    results = deinflect("食べた", rules=cyclic_rules)
     assert results == (
         Candidate("食べた", Condition.NONE, ()),
         Candidate("食べる", Condition.V1, ("ta-to-ru",)),
@@ -1411,32 +1440,26 @@ def test_deinflect_handles_multi_step_cycle(monkeypatch: pytest.MonkeyPatch) -> 
     )
 
 
-def test_deinflect_deduplicates_diamond_and_keeps_shortest_path(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_deinflect_deduplicates_diamond_and_keeps_shortest_path() -> None:
     # Longer path rules are placed first to verify BFS depth beats rule order
     diamond_rules = (
         Rule("step-1", Condition.V1, Condition.V1, "x", "y"),
         Rule("step-2", Condition.V1, Condition.V1, "y", "z"),
         Rule("direct", Condition.V1, Condition.V1, "x", "z"),
     )
-    monkeypatch.setattr(deinflector, "RULES", diamond_rules)
 
-    results = deinflect("ax")
+    results = deinflect("ax", rules=diamond_rules)
     assert Candidate("az", Condition.V1, ("direct",)) in results
     assert Candidate("az", Condition.V1, ("step-1", "step-2")) not in results
 
 
-def test_deinflect_preserves_same_text_with_different_conditions(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_deinflect_preserves_same_text_with_different_conditions() -> None:
     ambiguous_rules = (
         Rule("as-v1", Condition.NONE, Condition.V1, "た", "る"),
         Rule("as-v5r", Condition.NONE, Condition.V5R, "た", "る"),
     )
-    monkeypatch.setattr(deinflector, "RULES", ambiguous_rules)
 
-    results = deinflect("見た")
+    results = deinflect("見た", rules=ambiguous_rules)
     assert Candidate("見る", Condition.V1, ("as-v1",)) in results
     assert Candidate("見る", Condition.V5R, ("as-v5r",)) in results
 
