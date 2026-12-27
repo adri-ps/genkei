@@ -20,8 +20,12 @@ def deinflect(
     """Generate deinflection candidates for *text* via BFS over *rules*.
 
     Input is normalized via ``genkei._normalize.normalize`` (NFKC) before
-    matching, so ``results[0].text`` is the normalized form of *text*
-    (not necessarily identical to the raw input string).
+    matching, so ``results[0].text`` is the normalized form of *text*.
+    Any custom ``rules`` table must already have NFKC-normalized suffixes.
+
+    Results are returned in BFS order: the normalized input first
+    (``len(applied_rules) == 0``), followed by candidates in non-decreasing
+    order of ``len(applied_rules)``.
     """
     text = normalize(text)
     if not text:

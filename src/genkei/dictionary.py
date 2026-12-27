@@ -42,12 +42,8 @@ class Dictionary:
 
     def lookup(self, term: str) -> tuple[Entry, ...]:
         """
-        Normalization policy:
-            Indexed forms and lookup queries are normalized strictly with Unicode
-            NFKC (unifying full-width/half-width forms, NFD combining marks, and
-            compatibility characters). Lookup is exact otherwise: it does not
-            perform kana folding (katakana/hiragana), Latin case folding, or
-            whitespace trimming.
+        Input is normalized via genkei._normalize.normalize (NFKC only;
+        no kana folding, case folding, or stripping).
         """
         return self._index.get(normalize(term), ())
 
