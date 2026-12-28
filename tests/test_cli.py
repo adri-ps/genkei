@@ -2,8 +2,9 @@ from pathlib import Path
 
 import pytest
 
-from genkei.cli import format_entry, main
+from genkei.cli import format_entry, format_match, main
 from genkei.dictionary import Entry
+from genkei.resolver import ResolvedMatch
 
 
 def test_format_entry_with_kanji_and_multiple_pos() -> None:
@@ -158,3 +159,56 @@ def test_cli_usage_errors_exit_with_code_2(
     assert exc_info.value.code == 2
     assert captured.out == ""
     assert captured.err != ""
+
+
+def test_format_match_exact_omits_inflection_line() -> None:
+    entry = Entry(
+        id="1358280",
+        kanji=("食べる",),
+        readings=("たべる",),
+        pos=("v1", "vt"),
+        glosses=("to eat", "to live on"),
+    )
+
+    assert format_match(ResolvedMatch(entry=entry, applied_rules=())) == format_entry(
+        entry
+    )
+
+
+def test_format_match_reverses_applied_rules_for_display() -> None:
+    entry = Entry(
+        id="1358280",
+        kanji=("食べる",),
+        readings=("たべる",),
+        pos=("v1", "vt"),
+        glosses=("to eat",),
+    )
+    match = ResolvedMatch(
+        entry=entry,
+        applied_rules=("past", "negative", "passive/potential", "causative"),
+    )
+
+    assert format_match(match) == "\n".join(
+        [
+            "食べる [たべる]",
+            "  pos: v1; vt",
+            "  gloss: to eat",
+            "  inflection: causative -> passive/potential -> negative -> past",
+        ]
+    )
+
+
+def test_cli_lookup_inflected_term(
+    sample_xml_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    exit_code = main(["lookup", "食べさせられなかった", "--dict", str(sample_xml_path)])
+    captured = capsys.readouterr()
+
+    assert exit_code == 0
+    assert captured.err == ""
+    assert "食べる [たべる]" in captured.out
+    assert (
+        "  inflection: causative -> passive/potential -> negative -> past"
+        in captured.out
+    )
