@@ -193,6 +193,13 @@ def test_resolve_nfkc_and_empty_or_missing() -> None:
     assert resolve("存在しない", dictionary) == ()
 
 
+@pytest.mark.parametrize("blank", [" ", "   ", "\t\n", "\u3000"])
+def test_resolve_whitespace_only_returns_empty(blank: str) -> None:
+    dictionary = Dictionary((_entry("taberu", ("食べる",), ("たべる",), ("v1",)),))
+
+    assert resolve(blank, dictionary) == ()
+
+
 @pytest.mark.slow
 def test_resolve_against_real_jmdict(jmdict_dictionary: Dictionary) -> None:
     deep = resolve("食べさせられなかった", jmdict_dictionary)

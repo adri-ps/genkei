@@ -40,7 +40,7 @@ uv run genkei lookup 食べる
 ```
 
 ```text
-食べる [たべる]
+食べる, 喰べる [たべる]
   pos: v1; vt
   gloss: to eat; to live on (e.g. a salary); to live off; to subsist on
 ```
@@ -52,7 +52,7 @@ uv run genkei lookup 食べさせられなかった
 ```
 
 ```text
-食べる [たべる]
+食べる, 喰べる [たべる]
   pos: v1; vt
   gloss: to eat; to live on (e.g. a salary); to live off; to subsist on
   inflection: causative -> passive/potential -> negative -> past
@@ -118,7 +118,7 @@ src/genkei/
 
 The deinflector and resolver share the same NFKC-only normalization policy as `Dictionary.lookup` (via `_normalize.py`) and target modern standard conjugations:
 
-- **Resolver ordering & deduplication (`resolver.py`):** `resolve()` discards pure internal states (`TE_FORM`, `PAST`) before dictionary lookup, accepts exact surface matches without POS filtering (preserving nouns, particles, `adj-na`, and unmodeled verb classes), and validates deinflected candidates via `pos_to_condition(entry.pos) & lexical_conditions`. Results follow `deinflect()` BFS order (exact matches first, then increasing `len(applied_rules)`, then rule order, and JMdict entry order within ties — e.g., `しました` ranks `為る` ahead of `揣摩`), with duplicate entries collapsed by `entry.id` keeping the shortest derivation. Within the same chain depth, frequency ranking (`ke_pri`/`re_pri`) is deferred to `v0.2`. Standalone `deinflect()` remains available to inspect unvalidated candidates directly.
+- **Resolver ordering & deduplication (`resolver.py`):** `resolve()` accepts exact surface matches without POS filtering (preserving nouns, particles, `adj-na`, and unmodeled verb classes) and validates deinflected candidates via `pos_to_condition(entry.pos) & lexical_conditions`. Pure internal states (`TE_FORM`, `PAST`) are skipped before `dictionary.lookup` as an optimization to avoid futile probes (no JMdict POS tag maps to internal flags, so the bitmask check would reject them regardless). Results follow `deinflect()` BFS order (exact matches first, then increasing `len(applied_rules)`, then rule order, and JMdict entry order within ties — e.g., `しました` ranks `為る` ahead of `揣摩`), with duplicate entries collapsed by `entry.id` keeping the shortest derivation. Within the same chain depth, frequency ranking (`ke_pri`/`re_pri`) is deferred to `v0.2`. Standalone `deinflect()` remains available to inspect unvalidated candidates directly.
 - **POS mapping coverage & unknown-tag policy (`pos.py`):** All 83 POS tags in `JMdict_e` (`2026-12-20`) are partitioned into 22 mapped tags (`POS_TO_CONDITION`), 38 unmodeled inflecting tags (`UNMODELED_INFLECTING_POS`), and 23 non-inflecting tags (`NON_INFLECTING_POS`). At runtime, unmapped or future JMdict tags contribute `Condition.NONE` rather than raising; the `@pytest.mark.slow` audit strictly flags uncategorized tags. Against `JMdict_e` (`2026-12-20`), **388** entries carry an unmodeled inflecting tag with an empty mask (`vz`: 92, `aux-v`: 50, `vs-c`: 36, `v4r`: 29, `adj-nari`: 26, `adj-ku`: 21, and other archaic classes); for the tracked non-verbal/auxiliary tags, `cop` has **0** unmapped entries, `aux-v` has **50**, and `adj-na` (non-inflecting) has **5,322**.
 - **Unconstrained `V1` stacking accepted in `v0.1.0`:** Voice and auxiliary rules that both require and emit `V1` (passive/potential, causative, `ている`/`てる`) are not stratified into base vs. derived layers. As a result, ungrammatical stacked chains (e.g., `食べられられる` → `食べる`) and secondary false analyses on valid inputs (e.g., `売れさせる` also resolving to `売る`) are accepted rather than rejected.
 - **Colloquial contractions deferred:** Fused *te*-form auxiliaries (`てる`/`でる`, `ちゃう`/`じゃう`, `とく`/`どく`) are supported, while standalone colloquial contractions (`-なきゃ`/`-なくちゃ`, `-りゃ`, negative `-ん`, `-ちまう`) are currently out of scope.

@@ -19,6 +19,11 @@ def resolve(term: str, dictionary: Dictionary) -> tuple[ResolvedMatch, ...]:
     increasing ``len(applied_rules)``, then rule order) and JMdict entry order
     within each candidate. Duplicate entries (by ``entry.id``) are collapsed,
     keeping the first (shortest) derivation.
+
+    Pure internal-state candidates (``INTERNAL_CONDITIONS`` only) are skipped
+    before ``dictionary.lookup`` as an optimization to avoid futile probes; no
+    JMdict POS tag maps to an internal flag, so the POS mask check would also
+    reject them.
     """
     resolved: list[ResolvedMatch] = []
     seen_ids: set[str] = set()
@@ -29,6 +34,7 @@ def resolve(term: str, dictionary: Dictionary) -> tuple[ResolvedMatch, ...]:
         )
         lexical_conditions = candidate.conditions & ~INTERNAL_CONDITIONS
 
+        # Optimization: skip pure internal states to avoid a guaranteed-miss lookup.
         if not is_surface and not lexical_conditions:
             continue
 
