@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from genkei.dictionary import Dictionary, Entry
+from genkei.resolver import ResolvedMatch, resolve
 
 DEFAULT_DICT_PATH = Path("data/JMdict_e")
 
@@ -16,6 +17,14 @@ def format_entry(entry: Entry) -> str:
     return f"{header}\n  pos: {pos}\n  gloss: {glosses}"
 
 
+def format_match(match: ResolvedMatch) -> str:
+    base = format_entry(match.entry)
+    if not match.applied_rules:
+        return base
+    chain = " -> ".join(reversed(match.applied_rules))
+    return f"{base}\n  inflection: {chain}"
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="genkei",
@@ -25,7 +34,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     lookup_parser = subparsers.add_parser(
         "lookup",
-        help="Look up an exact term in JMdict.",
+        help="Look up a Japanese term (exact or inflected) in JMdict.",
     )
     lookup_parser.add_argument(
         "term",
@@ -61,12 +70,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
             return 2
 
-        entries = dictionary.lookup(term)
-        if not entries:
+        matches = resolve(term, dictionary)
+        if not matches:
             print(f"No entries found for '{term}'.", file=sys.stderr)
             return 1
 
-        print("\n\n".join(format_entry(entry) for entry in entries))
+        print("\n\n".join(format_match(match) for match in matches))
         return 0
 
     msg = f"Unhandled command: {args.command!r}"
