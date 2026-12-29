@@ -196,6 +196,23 @@ def alnum_dict() -> Dictionary:
         _make_entry(
             "15", kanji=("回",), readings=("かい",), pos=("n",), glosses=("time",)
         ),
+        _make_entry("16", readings=("Tシャツ",), pos=("n",), glosses=("T-shirt",)),
+        _make_entry("17", readings=("シャツ",), pos=("n",), glosses=("shirt",)),
+        _make_entry("18", readings=("Eメール",), pos=("n",), glosses=("email",)),
+        _make_entry("19", readings=("メール",), pos=("n",), glosses=("mail",)),
+        _make_entry("20", readings=("CD-ROM",), pos=("n",), glosses=("CD-ROM",)),
+        _make_entry("21", readings=("ROM",), pos=("n",), glosses=("ROM",)),
+        _make_entry(
+            "22",
+            kanji=("1人",),
+            readings=("ひとり",),
+            pos=("n",),
+            glosses=("one person",),
+        ),
+        _make_entry(
+            "23", kanji=("人",), readings=("ひと",), pos=("n",), glosses=("person",)
+        ),
+        _make_entry("24", readings=("Q&A",), pos=("n",), glosses=("Q&A",)),
     )
     return Dictionary(domain_entries + one_char_entries)
 
@@ -404,7 +421,7 @@ class TestUnknownFallbackAndUnicodeCategories:
         assert tokens[0].matches == ()
 
 
-class TestAtomicAlphanumericRuns:
+class TestAsciiAlphanumericBoundaries:
     def test_python3_de_stays_atomic_despite_one_char_keys(
         self, alnum_dict: Dictionary
     ) -> None:
@@ -416,22 +433,23 @@ class TestAtomicAlphanumericRuns:
             ("で", 7, 8, True),
         ]
 
-    def test_three_jikan_splits_on_atomic_boundary(
+    def test_three_jikan_follows_greedy_longest_match(
         self, alnum_dict: Dictionary
     ) -> None:
-        # "3時" and "間" are both in alnum_dict, but "3" is atomic -> "3" | "時間".
+        # Standard greedy trade-off (like 今日本 -> 今日|本): "3時" is a valid
+        # key and ends outside the ASCII run, so it beats "3" | "時間".
         text = "3時間"
         tokens = scan(text, alnum_dict)
         assert_scan_invariants(text, tokens)
         assert [(t.surface, t.start, t.end, bool(t.matches)) for t in tokens] == [
-            ("3", 0, 1, True),
-            ("時間", 1, 3, True),
+            ("3時", 0, 2, True),
+            ("間", 2, 3, True),
         ]
 
     def test_digits_run_not_shredded_by_sub_numbers(
         self, alnum_dict: Dictionary
     ) -> None:
-        # "20" and "26" are both in alnum_dict, but "2026" must remain atomic.
+        # "20" and "26" are both in alnum_dict, but "2026" must not split internally.
         text = "2026年"
         tokens = scan(text, alnum_dict)
         assert_scan_invariants(text, tokens)
@@ -439,6 +457,27 @@ class TestAtomicAlphanumericRuns:
             ("2026", 0, 4, False),
             ("年", 4, 5, True),
         ]
+
+    @pytest.mark.parametrize(
+        ("raw", "expected"),
+        [
+            ("Tシャツを", [("Tシャツ", True), ("を", True)]),
+            ("Ｔシャツを", [("Tシャツ", True), ("を", True)]),
+            ("Eメールで", [("Eメール", True), ("で", True)]),
+            ("CD-ROMを", [("CD-ROM", True), ("を", True)]),
+            ("1人", [("1人", True)]),
+            ("Q&A", [("Q&A", True)]),
+        ],
+    )
+    def test_mixed_ascii_prefixed_entries_stay_matchable(
+        self,
+        alnum_dict: Dictionary,
+        raw: str,
+        expected: list[tuple[str, bool]],
+    ) -> None:
+        tokens = scan(raw, alnum_dict)
+        assert_scan_invariants(raw, tokens)
+        assert [(t.surface, bool(t.matches)) for t in tokens] == expected
 
     @pytest.mark.parametrize(
         ("raw", "expected"),
@@ -567,6 +606,7 @@ class TestNfkcLengthChanges:
         "Adrianがﾋﾞｰﾙをたへ\u3099た。¥1000😀Bob",
         "㌶アドリアーン未知々未知〇語未\u0301知",
         "未知語Python3でビタミンCD。3時間第2026回",
+        "TシャツとCD-ROMで1人Q&A",
     ],
 )
 def test_invariants_across_tricky_inputs(

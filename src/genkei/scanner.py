@@ -38,7 +38,7 @@ def _is_mergeable_unknown(ch: str) -> bool:
 
 
 def _is_atomic_alnum(ch: str) -> bool:
-    """Return whether *ch* belongs to an atomic ASCII alphanumeric run."""
+    """Return whether *ch* is ASCII alphanumeric (no internal splits)."""
     return ch.isascii() and ch.isalnum()
 
 
@@ -56,14 +56,18 @@ def scan(
     gaps. At each position, the longest substring up to ``max_window`` with a
     ``resolve()`` hit wins, preserving BFS order inside ``Token.matches``.
 
-    Contiguous ASCII alphanumeric runs (after NFKC) are atomic: they are only
-    probed as a whole (when length ``<= max_window``), never split, and other
-    matches cannot end inside them. Remaining unrecognized runs in Unicode
-    categories ``L``, ``M``, and ``N`` merge into a single ``matches == ()``
-    token (which, like an unmatched atomic run, may exceed ``max_window``) and
-    do not merge with adjacent atomic tokens; ``P``, ``S``, ``Z``, and ``C``
-    characters are emitted individually. Raises ``ValueError`` if ``max_window``
-    is zero or negative. Worst-case cost is ``O(nW)`` calls to ``resolve()``.
+    Token boundaries cannot fall inside a contiguous ASCII alphanumeric run
+    (after NFKC): this prevents JMdict's 1-character Latin and digit keys from
+    shredding runs like ``Python3`` or ``2026`` while keeping mixed entries
+    such as ``Tシャツ``, ``CD-ROM``, and ``ビタミンC`` matchable. When no match
+    succeeds at the start of an ASCII alphanumeric run, the whole run is
+    emitted as a single ``matches == ()`` token. Remaining unrecognized runs in
+    Unicode categories ``L``, ``M``, and ``N`` merge into a single
+    ``matches == ()`` token (which, like an unmatched ASCII run, may exceed
+    ``max_window``) without merging across adjacent ASCII tokens; ``P``,
+    ``S``, ``Z``, and ``C`` characters are emitted individually. Raises
+    ``ValueError`` if ``max_window`` is zero or negative. Worst-case cost is
+    ``O(nW)`` calls to ``resolve()``.
     """
     if max_window <= 0:
         msg = f"max_window cannot be zero or negative: {max_window}"
@@ -75,36 +79,34 @@ def scan(
     unknown_start: int | None = None
 
     while start < len(text):
-        if _is_atomic_alnum(text[start]):
-            # Keep runs atomic: JMdict indexes every ASCII letter and digit.
-            end = start + 1
-            while end < len(text) and _is_atomic_alnum(text[end]):
-                end += 1
+        for end in range(min(start + max_window, len(text)), start, -1):
+            if (
+                end < len(text)
+                and _is_atomic_alnum(text[end - 1])
+                and _is_atomic_alnum(text[end])
+            ):
+                # Never cut inside an ASCII run (avoids P|y|..., 20|26, ビタミンC|D).
+                continue
             surface = text[start:end]
-            matches = resolve(surface, dictionary) if len(surface) <= max_window else ()
-            token = Token(start, end, surface, matches)
+            matches = resolve(surface, dictionary)
+            if matches:
+                token = Token(start, end, surface, matches)
+                break
         else:
-            for end in range(min(start + max_window, len(text)), start, -1):
-                if (
-                    end < len(text)
-                    and _is_atomic_alnum(text[end - 1])
-                    and _is_atomic_alnum(text[end])
-                ):
-                    # Do not cut inside an ASCII run (e.g. ビタミンCD).
-                    continue
-                surface = text[start:end]
-                matches = resolve(surface, dictionary)
-                if matches:
-                    token = Token(start, end, surface, matches)
-                    break
+            surface = text[start]
+            if _is_atomic_alnum(surface):
+                # Consume the full run so the next iteration never starts inside it.
+                end = start + 1
+                while end < len(text) and _is_atomic_alnum(text[end]):
+                    end += 1
+                token = Token(start, end, text[start:end], ())
+            elif _is_mergeable_unknown(surface):
+                # Defer emitting: the next character may start a dictionary match.
+                if unknown_start is None:
+                    unknown_start = start
+                start += 1
+                continue
             else:
-                surface = text[start]
-                if _is_mergeable_unknown(surface):
-                    # Defer emitting: the next character may start a dictionary match.
-                    if unknown_start is None:
-                        unknown_start = start
-                    start += 1
-                    continue
                 token = Token(start, start + 1, surface, ())
 
         # Flush any open unknown run before emitting the current token.
