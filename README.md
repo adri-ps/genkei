@@ -4,15 +4,15 @@ A rule-based Japanese deinflector and lexical scanner in pure Python, backed by 
 
 Given an inflected Japanese word or an unsegmented sentence, `genkei` reverses chained conjugation rules via breadth-first search (BFS) with bitmask part-of-speech constraints to recover dictionary forms (*genkei*), and segments continuous text into candidate dictionary matches.
 
-> **Status:** Milestones 1 and 2 complete (streaming JMdict parser, NFKC-normalized lookup index, BFS deinflection engine, audited JMdict POS-to-`Condition` map, dictionary-validated resolver, and exact + inflected `genkei lookup` CLI). Milestone 3 (longest-match greedy scanner) up next for `v0.1.0`.
+> **Status:** Milestones 1–3 complete (streaming JMdict parser, NFKC-normalized lookup index, BFS deinflection engine, audited JMdict POS-to-`Condition` map, dictionary-validated resolver, unweighted longest-match greedy scanner, and `genkei lookup` / `genkei scan` CLI). Milestones 4–5 (reproducible benchmarks, profiling, and release polish) up next for `v0.1.0`.
 
 ## Highlights
 
 - **Streaming JMdict parser:** Constant-memory XML ingestion via `xml.etree.ElementTree.iterparse`, with DTD entity resolution via `xml.parsers.expat` so `Entry.pos` preserves canonical short JMdict codes (e.g. `v1`, `v5r`, `adj-i`).
 - **NFKC-normalized index:** Native `dict`-backed lookup index normalizing Unicode forms (NFD dakuten, half-width katakana, full-width ASCII) at both index and query time.
 - **Rule-driven BFS deinflection engine & dictionary-validated resolver:** Declarative breadth-first search over `(text, Condition)` states with `enum.Flag` POS bitmasks, internal chaining states (`TE_FORM`, `PAST`), table-generated godan rules, an entry-only expansion invariant guaranteeing finite termination, an audited three-bucket JMdict POS-to-`Condition` map, and a `resolve()` layer validating candidates against JMdict with deterministic BFS ordering and `entry.id` deduplication. Covers ichidan (`v1`, `v1-s`), godan (including `v5k-s`, `v5aru`, and regular forms of `v5r-i`/`v5u-s`), *i*-adjectives (`adj-i`, `adj-ix`), core irregulars (`する`, `来る`/`くる`, regular forms of `vs-s`), `vs` noun compounds (`勉強した` → `勉強`), copula (`だ`/`です`), voice/potential (including short causative-passive), volitional, imperative, conditionals (`-ば`, `-たら`), and continuous/completion/preparatory auxiliaries.
+- **Longest-match greedy scanner (`v0.1.0` baseline):** Segments unsegmented Japanese text on top of `resolve()` with compact and `-v`/`--verbose` CLI output, Unicode visual-width column alignment, and explicit `[punct]` / `[unknown]` token classification (weighted DAG/Viterbi segmentation and frequency ranking deferred to `v0.2`).
 - **Zero runtime dependencies:** Pure Python 3.13 standard library, strictly typed (`mypy --strict`), linted with `ruff`, and verified with `pytest` in CI.
-- **Planned (Milestone 3 / v0.1.0):** Longest-match greedy scanner for unsegmented sentences (minimum-cost path DAG segmenter deferred to `v0.2`).
 
 ## Setup & Dictionary Data
 
@@ -64,19 +64,44 @@ To point to a dictionary in a different location, pass `-d` / `--dict`:
 uv run genkei lookup たべる --dict /path/to/JMdict_e
 ```
 
-### Python API (resolver & deinflector)
+### CLI (scanning unsegmented text)
 
-Resolve an inflected term against JMdict, or inspect raw deinflection candidates directly:
+Scan an unsegmented Japanese sentence into dictionary-backed tokens:
+
+```bash
+uv run genkei scan 日本に住んでいる
+```
+
+```text
+日本        -> 日本 [にほん, にっぽん] (n): Japan
+に          -> 荷 [に] (n): load; baggage ... (+7 more)
+住んでいる  -> 住む [すむ] (v5m; vi) [te-form -> continuous]: to live (of humans); to reside ...
+```
+
+By default, `scan` shows one compact line per token (top candidate, truncated glosses, and `(+N more)` for additional matches), omits whitespace-only gaps, and marks unmatched punctuation/symbols as `[punct]` and unmatched words as `[unknown]`. Pass `-v` / `--verbose` to expand all candidate matches and full glosses, and `-d` / `--dict` to specify a custom dictionary path:
+
+```bash
+uv run genkei scan "日本に住んでいる。" -v
+```
+
+### Python API (resolver, deinflector & scanner)
+
+Resolve an inflected term against JMdict, inspect raw deinflection candidates, or scan continuous text directly:
 
 ```python
 from pathlib import Path
 
 from genkei.dictionary import Dictionary
 from genkei.resolver import resolve
+from genkei.scanner import scan
 
 dictionary = Dictionary.from_jmdict(Path("data/JMdict_e"))
+
 for match in resolve("食べさせられなかった", dictionary):
     print(match.entry.kanji, match.applied_rules)
+
+for token in scan("日本に住んでいる", dictionary):
+    print(token.surface, len(token.matches))
 ```
 
 ```python
@@ -85,8 +110,6 @@ from genkei.deinflector import deinflect
 for candidate in deinflect("飲まされなかったら"):
     print(candidate.text, candidate.conditions)
 ```
-
-*(`genkei scan` for unsegmented sentences is planned for Milestone 3.)*
 
 ## Architecture
 
@@ -98,8 +121,8 @@ src/genkei/
 ├── pos.py          # JMdict POS-to-Condition mapping and three-bucket tag taxonomy
 ├── deinflector.py  # Rule-driven BFS deinflection engine over (text, Condition) states
 ├── resolver.py     # Dictionary-validated candidate resolution, BFS ordering, and deduplication
-├── cli.py          # Command-line interface
-└── scanner.py      # (Planned — M3) Longest-match greedy scanner (DAG segmenter in v0.2)
+├── scanner.py      # Unweighted longest-match greedy scanner (DAG segmenter in v0.2)
+└── cli.py          # Command-line interface (lookup and scan subcommands)
 ```
 
 ## Scope & Known Limitations
@@ -124,6 +147,17 @@ The deinflector and resolver share the same NFKC-only normalization policy as `D
 - **Colloquial contractions deferred:** Fused *te*-form auxiliaries (`てる`/`でる`, `ちゃう`/`じゃう`, `とく`/`どく`) are supported, while standalone colloquial contractions (`-なきゃ`/`-なくちゃ`, `-りゃ`, negative `-ん`, `-ちまう`) are currently out of scope.
 - **Unmodeled inflections & classes:** `v5r-i` (`ある`), `v5u-s` (`問う`), and `vs-s` (`関する`, `愛する`) alias to `V5R`, `V5U`, and `VS_I` for their shared regular forms; only their class-specific irregular forms (`ある` negative `ない` as a conjugated form, `問う` *u-onbin* `問うた`/`問うて`, `愛する` *godan*-style `愛さない`) remain unmodeled. As an accepted trade-off, these aliases also accept ungrammatical regularized forms (`あらない` → `ある`, `問った` → `問う`, `愛しない` → `愛する`). Still unmodeled: standalone *masu*-stem (`連用形`), `-ずる` (`vz`), `vs-c`, archaic verb/adjective classes (`v2*`, `v4*`, `adj-ku`/`adj-shiku`/`adj-nari`), `-たり`/`-だり`, adverbial `-く`, negative `-ず`, and *masu*-stem compounds (`-なさい`, `-すぎる`, `-そう`, `-ながら`). Multi-word constructions without phonetic fusion (`食べてみる`, `食べないで`, `高いです`, `じゃありません`) are left to the scanner.
 - **Entry-only expansion invariant:** Any length-expanding rule (`len(replacement_suffix) > len(match_suffix)`, currently only `くれ` → `くれる` for `v1-s`) must have `conditions_in == Condition.NONE`. Because every rule outputs a non-empty `conditions_out` (no rule returns to `Condition.NONE`), an expanding rule can fire at most once per path (at depth 0). That bounds candidate length to `len(input) + max_delta` and combines with the BFS `visited` set to guarantee finite termination.
+
+### Scanner (M3)
+
+`genkei lookup` (deinflection + POS-validated resolution) is the core of `v0.1.0`. `genkei scan` is an **unweighted greedy longest-match baseline** built on top of `resolve()`, without candidate frequency ranking or lattice/Viterbi cost scoring:
+
+- **Measured segmentation baseline (`JMdict_e`, `2026-12-20`):** Evaluated on a self-curated 60-sentence set (30 kanji-anchored sentences and 30 `noun + particle + kana` sentences):
+  - **Kanji-anchored text:** **30/30 (100%)** valid segmentations — 19 exact surface matches, 7 *suru*-verb (`vs`) lemmatizations (e.g., `勉強しています` → `勉強`), and 4 valid `JMdict` multi-word entries (e.g., `雨が降る`, `誕生日プレゼント`); 0 boundary errors.
+  - **`noun + particle + kana` text:** **11/30 (36.7%)** valid (10 exact, 1 valid lexicalized expression) and **19/30 (63.3%)** boundary errors — primarily particles greedily merging with the start of a following kana word (e.g., `猫はとても` → `猫 | はと | ても`), greedy + deinflection interactions (e.g., `会議はもう` → `はもう` from `食む`), or false lexicalized matches without frequency/context weighting (e.g., `今日は` → *hello* instead of `今日` + `は`).
+- **Unranked top candidate in compact mode:** Because `ke_pri` / `re_pri` priority tags are deferred to `v0.2`, compact CLI output shows the first candidate in dictionary order (e.g., `荷` ahead of the particle `に`, with remaining candidates behind `(+N more)` unless `-v` / `--verbose` is passed).
+- **CLI display policy:** Unmatched whitespace tokens are omitted; unmatched Unicode punctuation and symbols (`P` / `S` categories) are labeled `[punct]`; remaining unmatched spans (Latin text, digits, out-of-vocabulary words) are labeled `[unknown]`.
+- **Planned for `v0.2`:** Priority-based candidate ranking and weighted DAG/Viterbi segmentation to resolve kana-boundary ambiguity.
 
 ## Benchmarks
 

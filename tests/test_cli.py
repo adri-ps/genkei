@@ -2,9 +2,27 @@ from pathlib import Path
 
 import pytest
 
-from genkei.cli import format_entry, format_match, main
+from genkei.cli import format_entry, format_match, format_scan, format_token, main
 from genkei.dictionary import Entry
 from genkei.resolver import ResolvedMatch
+from genkei.scanner import Token
+
+
+def _make_token(
+    surface: str,
+    matches: tuple[ResolvedMatch, ...] = (),
+) -> Token:
+    return Token(start=0, end=len(surface), surface=surface, matches=matches)
+
+
+def _sample_eat_entry() -> Entry:
+    return Entry(
+        id="1358280",
+        kanji=("食べる",),
+        readings=("たべる",),
+        pos=("v1", "vt"),
+        glosses=("to eat", "to live on", "to subsist on"),
+    )
 
 
 def test_format_entry_with_kanji_and_multiple_pos() -> None:
@@ -34,14 +52,12 @@ def test_format_entry_kana_only() -> None:
         glosses=("to do",),
     )
 
-    assert format_entry(entry) == (
-        "\n".join(
-            [
-                "する",
-                "  pos: vs-i",
-                "  gloss: to do",
-            ]
-        )
+    assert format_entry(entry) == "\n".join(
+        [
+            "する",
+            "  pos: vs-i",
+            "  gloss: to do",
+        ]
     )
 
 
@@ -145,7 +161,9 @@ def test_cli_lookup_unreadable_dict_directory_returns_2(
     [
         pytest.param([], id="no-subcommand"),
         pytest.param(["lookup"], id="missing-term"),
-        pytest.param(["lookup", "食べる", "--unknown"], id="unknown-flag"),
+        pytest.param(["lookup", "食べる", "--unknown"], id="lookup-unknown-flag"),
+        pytest.param(["scan"], id="missing-text"),
+        pytest.param(["scan", "食べる", "--unknown"], id="scan-unknown-flag"),
     ],
 )
 def test_cli_usage_errors_exit_with_code_2(
@@ -212,3 +230,214 @@ def test_cli_lookup_inflected_term(
         "  inflection: causative -> passive/potential -> negative -> past"
         in captured.out
     )
+
+
+@pytest.mark.parametrize("surface", [" ", "\t", "\n", " "])
+def test_format_token_omits_whitespace_without_matches(surface: str) -> None:
+    assert format_token(_make_token(surface)) is None
+
+
+@pytest.mark.parametrize("surface", ["。", "、", "「", "!", "¥"])
+def test_format_token_marks_punctuation_and_symbols(surface: str) -> None:
+    assert format_token(_make_token(surface)) == f"{surface}  [punct]"
+
+
+@pytest.mark.parametrize("surface", ["Adrian", "Python3", "120000", "アドリアン"])
+def test_format_token_marks_unknown_words(surface: str) -> None:
+    assert format_token(_make_token(surface)) == f"{surface}  [unknown]"
+
+
+def test_format_token_compact_truncates_glosses_and_reverses_rules() -> None:
+    match = ResolvedMatch(
+        entry=_sample_eat_entry(),
+        applied_rules=("past", "polite"),
+    )
+    token = _make_token("食べました", (match,))
+
+    assert (
+        format_token(token)
+        == "食べました  -> 食べる [たべる] (v1; vt) [polite -> past]: "
+        + "to eat; to live on ..."
+    )
+
+
+def test_format_token_verbose_single_match_shows_all_glosses() -> None:
+    match = ResolvedMatch(
+        entry=_sample_eat_entry(),
+        applied_rules=("past",),
+    )
+    token = _make_token("食べた", (match,))
+
+    assert (
+        format_token(token, verbose=True)
+        == "食べた  -> 食べる [たべる] (v1; vt) [past]: "
+        + "to eat; to live on; to subsist on"
+    )
+
+
+def test_format_token_multiple_matches_compact_and_verbose() -> None:
+    wear = ResolvedMatch(
+        entry=Entry(
+            id="1432920",
+            kanji=("着る",),
+            readings=("きる",),
+            pos=("v1", "vt"),
+            glosses=("to wear", "to put on", "to bear"),
+        ),
+        applied_rules=(),
+    )
+    cut = ResolvedMatch(
+        entry=Entry(
+            id="1383680",
+            kanji=("切る",),
+            readings=("きる",),
+            pos=("v5r", "vt"),
+            glosses=("to cut",),
+        ),
+        applied_rules=(),
+    )
+    token = _make_token("きる", (wear, cut))
+
+    assert (
+        format_token(token)
+        == "きる  -> 着る [きる] (v1; vt): to wear; to put on ... (+1 more)"
+    )
+    assert format_token(token, verbose=True) == "\n".join(
+        [
+            "きる",
+            "  着る [きる] (v1; vt): to wear; to put on; to bear",
+            "  切る [きる] (v5r; vt): to cut",
+        ]
+    )
+
+
+def test_format_scan_empty_or_whitespace_only_returns_empty_string() -> None:
+    assert format_scan(()) == ""
+    assert format_scan((_make_token(" "), _make_token("\n"))) == ""
+
+
+def test_format_scan_aligns_columns_by_visual_width_and_skips_spaces() -> None:
+    ga_match = ResolvedMatch(
+        entry=Entry(
+            id="2028930",
+            kanji=(),
+            readings=("が",),
+            pos=("prt",),
+            glosses=("indicates sentence subject",),
+        ),
+        applied_rules=(),
+    )
+    eat_match = ResolvedMatch(
+        entry=Entry(
+            id="1358280",
+            kanji=("食べる",),
+            readings=("たべる",),
+            pos=("v1", "vt"),
+            glosses=("to eat",),
+        ),
+        applied_rules=("past",),
+    )
+    tokens = (
+        _make_token("Adrian"),
+        _make_token(" "),
+        _make_token("が", (ga_match,)),
+        _make_token("食べた", (eat_match,)),
+        _make_token("。"),
+    )
+
+    assert format_scan(tokens) == "\n".join(
+        [
+            "Adrian  [unknown]",
+            "が      -> が (prt): indicates sentence subject",
+            "食べた  -> 食べる [たべる] (v1; vt) [past]: to eat",
+            "。      [punct]",
+        ]
+    )
+
+
+def test_cli_scan_compact_mixed_text(
+    sample_xml_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    exit_code = main(["scan", "Adrian きる 食べた。", "--dict", str(sample_xml_path)])
+    captured = capsys.readouterr()
+
+    assert exit_code == 0
+    assert captured.err == ""
+    lines = captured.out.splitlines()
+    assert len(lines) == 4
+    assert lines[0] == "Adrian  [unknown]"
+    assert lines[1].startswith("きる    -> 着る [きる]")
+    assert "(+1 more)" in lines[1]
+    assert lines[2].startswith("食べた  -> 食べる [たべる]")
+    assert "[past]" in lines[2]
+    assert lines[3] == "。      [punct]"
+
+
+def test_cli_scan_verbose_expands_candidates(
+    sample_xml_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    exit_code = main(["scan", "きる 食べた", "-v", "--dict", str(sample_xml_path)])
+    captured = capsys.readouterr()
+
+    assert exit_code == 0
+    assert captured.err == ""
+    assert "(+1 more)" not in captured.out
+    assert "きる\n  着る [きる]" in captured.out
+    assert "\n  切る [きる]" in captured.out
+    assert "食べた  -> 食べる [たべる]" in captured.out
+
+
+@pytest.mark.parametrize("text", ["", "   \n\t"])
+def test_cli_scan_empty_or_whitespace_returns_0(
+    sample_xml_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    text: str,
+) -> None:
+    exit_code = main(["scan", text, "--dict", str(sample_xml_path)])
+    captured = capsys.readouterr()
+
+    assert exit_code == 0
+    assert captured.out == ""
+    assert captured.err == ""
+
+
+def test_cli_scan_all_unknown_returns_0(
+    sample_xml_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    exit_code = main(["scan", "Python3", "--dict", str(sample_xml_path)])
+    captured = capsys.readouterr()
+
+    assert exit_code == 0
+    assert captured.out == "Python3  [unknown]\n"
+    assert captured.err == ""
+
+
+def test_cli_scan_missing_dict_returns_2(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    missing = tmp_path / "missing.xml"
+    exit_code = main(["scan", "食べる", "--dict", str(missing)])
+    captured = capsys.readouterr()
+
+    assert exit_code == 2
+    assert captured.out == ""
+    assert "not found" in captured.err
+
+
+def test_cli_scan_invalid_dict_returns_2(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    invalid = tmp_path / "not_xml.gz"
+    invalid.write_bytes(b"\x1f\x8bnot valid xml")
+
+    exit_code = main(["scan", "食べる", "--dict", str(invalid)])
+    captured = capsys.readouterr()
+
+    assert exit_code == 2
+    assert captured.out == ""
+    assert "failed to load dictionary" in captured.err
