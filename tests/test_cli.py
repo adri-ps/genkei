@@ -413,6 +413,20 @@ def test_format_scan_aligns_columns_by_visual_width_and_skips_spaces() -> None:
     )
 
 
+def test_format_scan_ignores_combining_marks_in_column_width() -> None:
+    tokens = (
+        _make_token("e\u0301"),
+        _make_token("ab"),
+    )
+
+    assert format_scan(tokens) == "\n".join(
+        [
+            "e\u0301   [unknown]",
+            "ab  [unknown]",
+        ]
+    )
+
+
 def test_format_scan_caps_alignment_width_for_long_tokens() -> None:
     long_run = "a" * (MAX_ALIGN_WIDTH + 40)
     eat_match = ResolvedMatch(

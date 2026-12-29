@@ -157,8 +157,8 @@ The deinflector and resolver share the same NFKC-only normalization policy as `D
 
 `genkei lookup` (deinflection + POS-validated resolution) is the core of `v0.1.0`. `genkei scan` is an **unweighted greedy longest-match baseline** built on top of `resolve()`, without candidate frequency ranking or lattice/Viterbi cost scoring:
 
-- **Reproducible golden suite (`tests/test_scanner_golden.py`):** Run `uv run pytest tests/test_scanner_golden.py` against `data/JMdict_e` (`2026-12-20`). Of the 20 hand-written golden sentences, **15 pass** (including lexicalized JMdict expressions such as `に関して`, `1人で`, and `そこに`) and **5 are tracked as `xfail(strict=True)`** documenting the concrete failure modes of unweighted greedy matching:
-  - **Particle + kana absorption:** `本があった` → `本 | があ | っ | たの | で` (`v5r_i_and_neg_past`).
+- **Reproducible golden suite (`tests/test_scanner_golden.py`):** Run `uv run pytest tests/test_scanner_golden.py` against `data/JMdict_e` (`2026-12-20`). Of the 20 hand-written golden sentences, **15 pass** (including lexicalized JMdict expressions such as `に関して`, `1人で`, and `そこに`) and **5 are tracked as `xfail(strict=True)`**. This is a targeted regression suite — not a general accuracy benchmark — and intentionally under-represents kana-heavy `particle + kana` text, where unweighted greedy matching frequently merges particles with the start of the following word. The 5 tracked failures illustrate its concrete failure modes:
+  - **Particle + kana absorption:** `本があったので` → `本 | があ | っ | たの | で` (`v5r_i_and_neg_past`).
   - **Kanji compound ambiguity:** `今日本に住んでいます` → `今日 | 本に | 住んでいます` (`greedy_kyou_hon`).
   - **Unmodeled bare *masu*-stem:** `寿司を食べに行く` → `寿司 | を | 食 | べに | 行く` (`greedy_bare_masu_stem`).
   - **Number + counter split:** `会議は3時間続いた` → `会議 | は | 3時 | 間 | 続いた` (`greedy_sanji_kan`).
