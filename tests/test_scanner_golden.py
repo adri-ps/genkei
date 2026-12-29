@@ -1,7 +1,11 @@
 """Golden regression tests for scan() against real JMdict_e.
 
-Expectations are written by hand before running scan() against JMdict_e, then
-audited and pinned with rationale for any greedy or v0.1.0 limitations.
+Expectations were written by hand before running scan() against JMdict_e, then
+audited. Lexicalized JMdict expressions (に関して, 1人で, そこに) count as
+valid single tokens; the five genuinely mis-segmented sentences keep the
+reader-expected segmentation under ``xfail(strict=True)`` scoped strictly to
+surface mismatches so v0.2 fixes trigger ``XPASS`` without masking bad lemma
+or unknown-set assertions.
 """
 
 from dataclasses import dataclass
@@ -10,9 +14,14 @@ import pytest
 
 from genkei._normalize import normalize
 from genkei.dictionary import Dictionary
+from genkei.resolver import resolve
 from genkei.scanner import DEFAULT_MAX_WINDOW, Token, scan
 
 pytestmark = pytest.mark.slow
+
+
+class _ExpectedSegmentationMismatch(Exception):
+    """Raised only when a known-failing golden case mismatches on surfaces."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -26,6 +35,8 @@ class GoldenCase:
     expected_lemmas: tuple[tuple[int, str], ...] = ()
     expected_unknowns: tuple[int, ...] = ()
     note: str = ""
+    xfail_reason: str | None = None
+    resolve_xfail_reason: str | None = None
 
 
 def _is_atomic_alnum(ch: str) -> bool:
@@ -157,21 +168,20 @@ GOLDEN_CASES: tuple[GoldenCase, ...] = (
             "そこに",
             "古い",
             "本",
-            "があ",
-            "っ",
-            "たの",
-            "で",
+            "が",
+            "あった",
+            "ので",
             "、",
             "昨日",
             "読まなかった",
             "。",
         ),
-        expected_lemmas=((9, "読む"),),
-        expected_unknowns=(7, 10),
-        note=(
-            "Real JMdict greedy cascade: lexicalized そこに matches, then "
-            "onomatopoeia があ steals あ from あった and derails が|あった|ので "
-            "into があ|っ|たの|で (motivated for v0.2 DAG)."
+        expected_lemmas=((4, "有る"), (8, "読む")),
+        expected_unknowns=(6, 9),
+        note="Lexicalized そこに is treated as one token, matching に関して and 1人で.",
+        xfail_reason=(
+            "v0.1.0 unweighted greedy: particle+kana key があ steals あ from "
+            "あった, producing そこに|古い|本|があ|っ|たの|で|、|昨日|読まなかった|。"
         ),
     ),
     GoldenCase(
@@ -218,37 +228,50 @@ GOLDEN_CASES: tuple[GoldenCase, ...] = (
         case_id="greedy_kyou_hon",
         category="greedy_limitations",
         text="今日本に住んでいます。",
-        expected_surfaces=("今日", "本に", "住んでいます", "。"),
-        expected_lemmas=((2, "住む"),),
-        expected_unknowns=(3,),
-        note="Known v0.1.0 greedy failure: 今日 steals 日 from 日本.",
+        expected_surfaces=("今", "日本", "に", "住んでいます", "。"),
+        expected_lemmas=((3, "住む"),),
+        expected_unknowns=(4,),
+        xfail_reason=(
+            "v0.1.0 greedy: 今日 steals 日 from 日本 "
+            "(produces 今日|本に|住んでいます|。)."
+        ),
     ),
     GoldenCase(
         case_id="greedy_bare_masu_stem",
         category="greedy_limitations",
         text="寿司を食べに行く。",
-        expected_surfaces=("寿司", "を", "食", "べに", "行く", "。"),
-        expected_lemmas=((3, "紅"), (4, "行く")),
+        expected_surfaces=("寿司", "を", "食べ", "に", "行く", "。"),
+        expected_lemmas=((2, "食べる"), (4, "行く")),
         expected_unknowns=(5,),
-        note="Known v0.1.0 limitation: no bare masu-stem rule, so べに (紅) wins.",
+        xfail_reason=(
+            "v0.1.0 has no bare masu-stem rule: べに (紅) wins "
+            "(produces 寿司|を|食|べに|行く|。)."
+        ),
+        resolve_xfail_reason="v0.1.0 deinflector has no bare masu-stem rule for 食べ.",
     ),
     GoldenCase(
         case_id="greedy_sanji_kan",
         category="greedy_limitations",
         text="会議は3時間続いた。",
-        expected_surfaces=("会議", "は", "3時", "間", "続いた", "。"),
-        expected_lemmas=((2, "3時"), (4, "続く")),
+        expected_surfaces=("会議", "は", "3", "時間", "続いた", "。"),
+        expected_lemmas=((3, "時間"), (4, "続く")),
         expected_unknowns=(5,),
-        note="Accepted greedy trade-off under weak ASCII boundary rule.",
+        xfail_reason=(
+            "v0.1.0 greedy under weak ASCII boundary rule: 3時 steals 時 "
+            "from 時間 (produces 会議|は|3時|間|続いた|。)."
+        ),
     ),
     GoldenCase(
         case_id="greedy_katakana_name",
         category="greedy_limitations",
         text="アドリアンは東京へ行った。",
-        expected_surfaces=("アド", "リア", "ン", "は", "東京", "へ", "行った", "。"),
-        expected_lemmas=((6, "行く"),),
-        expected_unknowns=(7,),
-        note="Known greedy limitation: JMdict short katakana entries split loan names.",
+        expected_surfaces=("アドリアン", "は", "東京", "へ", "行った", "。"),
+        expected_lemmas=((4, "行く"),),
+        expected_unknowns=(0, 5),
+        xfail_reason=(
+            "v0.1.0 greedy: short katakana entries split loan names "
+            "(produces アド|リア|ン|は|東京|へ|行った|。)."
+        ),
     ),
     # --- ASCII alphanumeric boundaries & mixed compounds ---
     GoldenCase(
@@ -291,7 +314,7 @@ GOLDEN_CASES: tuple[GoldenCase, ...] = (
         ),
         expected_lemmas=((5, "1人で"), (6, "出かける")),
         expected_unknowns=(0, 7),
-        note=("JMdict lexicalizes 1人で (一人で), so greedy matches it over 1人 | で."),
+        note="JMdict lexicalizes 1人で (一人で), so greedy matches it over 1人 | で.",
     ),
     GoldenCase(
         case_id="ascii_mid_run_guard",
@@ -396,29 +419,91 @@ GOLDEN_CASES: tuple[GoldenCase, ...] = (
 )
 
 
-def test_golden_suite_has_twenty_unique_cases() -> None:
-    assert len(GOLDEN_CASES) == 20
-    assert len({case.case_id for case in GOLDEN_CASES}) == 20
+def test_golden_suite_has_unique_case_ids() -> None:
+    assert len(GOLDEN_CASES) >= 20
+    assert len({case.case_id for case in GOLDEN_CASES}) == len(GOLDEN_CASES)
 
 
 @pytest.mark.parametrize("case", GOLDEN_CASES, ids=lambda case: case.case_id)
-def test_golden_sentence(jmdict_dictionary: Dictionary, case: GoldenCase) -> None:
+def test_golden_partition_invariants(
+    jmdict_dictionary: Dictionary, case: GoldenCase
+) -> None:
     tokens = scan(case.text, jmdict_dictionary)
     _assert_partition_invariants(case.text, tokens)
 
-    assert tuple(token.surface for token in tokens) == case.expected_surfaces
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        pytest.param(
+            case,
+            id=case.case_id,
+            marks=pytest.mark.xfail(strict=True, reason=case.resolve_xfail_reason),
+        )
+        if case.resolve_xfail_reason is not None
+        else pytest.param(case, id=case.case_id)
+        for case in GOLDEN_CASES
+    ],
+)
+def test_golden_expected_tokens_resolve(
+    jmdict_dictionary: Dictionary, case: GoldenCase
+) -> None:
+    """Verify expected unknowns and lemmas directly against resolve() today."""
+    resolved = tuple(
+        Token(0, len(surface), surface, resolve(surface, jmdict_dictionary))
+        for surface in case.expected_surfaces
+    )
+
+    actual_unknowns = {idx for idx, token in enumerate(resolved) if not token.matches}
+    assert actual_unknowns == set(case.expected_unknowns), (
+        f"{case.case_id}: resolved unknown indices {sorted(actual_unknowns)} != "
+        f"expected {sorted(case.expected_unknowns)}"
+    )
 
     for idx, lemma in case.expected_lemmas:
-        token = tokens[idx]
-        assert token.matches, (
-            f"{case.case_id}: expected matched token at [{idx}] ({token.surface!r})"
-        )
+        token = resolved[idx]
         assert _has_lemma(token, lemma), (
             f"{case.case_id}: expected lemma {lemma!r} for {token.surface!r}"
         )
 
-    for idx in case.expected_unknowns:
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        pytest.param(
+            case,
+            id=case.case_id,
+            marks=pytest.mark.xfail(
+                strict=True,
+                raises=_ExpectedSegmentationMismatch,
+                reason=case.xfail_reason,
+            ),
+        )
+        if case.xfail_reason is not None
+        else pytest.param(case, id=case.case_id)
+        for case in GOLDEN_CASES
+    ],
+)
+def test_golden_sentence(jmdict_dictionary: Dictionary, case: GoldenCase) -> None:
+    tokens = scan(case.text, jmdict_dictionary)
+    actual_surfaces = tuple(token.surface for token in tokens)
+
+    if case.xfail_reason is not None and actual_surfaces != case.expected_surfaces:
+        msg = (
+            f"{case.case_id}: surfaces {actual_surfaces!r} != "
+            f"{case.expected_surfaces!r}"
+        )
+        raise _ExpectedSegmentationMismatch(msg)
+    assert actual_surfaces == case.expected_surfaces
+
+    actual_unknowns = {idx for idx, token in enumerate(tokens) if not token.matches}
+    assert actual_unknowns == set(case.expected_unknowns), (
+        f"{case.case_id}: unknown indices {sorted(actual_unknowns)} != "
+        f"expected {sorted(case.expected_unknowns)}"
+    )
+
+    for idx, lemma in case.expected_lemmas:
         token = tokens[idx]
-        assert token.matches == (), (
-            f"{case.case_id}: expected unknown token at [{idx}] ({token.surface!r})"
+        assert _has_lemma(token, lemma), (
+            f"{case.case_id}: expected lemma {lemma!r} for {token.surface!r}"
         )
