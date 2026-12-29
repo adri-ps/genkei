@@ -1,11 +1,32 @@
+import io
+import os
+import sys
 from pathlib import Path
 
 import pytest
 
-from genkei.cli import format_entry, format_match, format_scan, format_token, main
+from genkei.cli import (
+    MAX_ALIGN_WIDTH,
+    format_entry,
+    format_match,
+    format_scan,
+    format_token,
+    main,
+)
 from genkei.dictionary import Entry
 from genkei.resolver import ResolvedMatch
 from genkei.scanner import Token
+
+
+class _BrokenPipeStream:
+    def write(self, _text: str) -> int:
+        raise BrokenPipeError
+
+    def flush(self) -> None:
+        raise BrokenPipeError
+
+    def fileno(self) -> int:
+        raise io.UnsupportedOperation
 
 
 def _make_token(
@@ -114,6 +135,19 @@ def test_cli_lookup_missing_term_returns_1(
     assert exit_code == 1
     assert captured.out == ""
     assert "No entries found" in captured.err
+
+
+def test_cli_lookup_missing_term_escapes_control_chars_in_stderr(
+    sample_xml_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    exit_code = main(["lookup", "\x1b[31m", "--dict", str(sample_xml_path)])
+    captured = capsys.readouterr()
+
+    assert exit_code == 1
+    assert captured.out == ""
+    assert "\x1b" not in captured.err
+    assert r"\x1b[31m" in captured.err
 
 
 def test_cli_lookup_missing_dict_returns_2(
@@ -232,14 +266,38 @@ def test_cli_lookup_inflected_term(
     )
 
 
-@pytest.mark.parametrize("surface", [" ", "\t", "\n", " "])
+@pytest.mark.parametrize("surface", [" ", "\t", "\n", "\u3000"])
 def test_format_token_omits_whitespace_without_matches(surface: str) -> None:
     assert format_token(_make_token(surface)) is None
 
 
-@pytest.mark.parametrize("surface", ["。", "、", "「", "!", "¥"])
-def test_format_token_marks_punctuation_and_symbols(surface: str) -> None:
+@pytest.mark.parametrize("surface", ["。", "、", "「", "!"])
+def test_format_token_marks_punctuation(surface: str) -> None:
     assert format_token(_make_token(surface)) == f"{surface}  [punct]"
+
+
+@pytest.mark.parametrize("surface", ["¥", "+", "😀"])
+def test_format_token_marks_symbols(surface: str) -> None:
+    assert format_token(_make_token(surface)) == f"{surface}  [symbol]"
+
+
+@pytest.mark.parametrize(
+    ("surface", "expected"),
+    [
+        ("\x1b", r"\x1b"),
+        ("\x00", r"\x00"),
+        ("\x07", r"\x07"),
+        ("\u200b", r"\u200b"),
+        ("\ufeff", r"\ufeff"),
+        ("\u200d", r"\u200d"),
+        ("\U000e0001", r"\U000e0001"),
+    ],
+)
+def test_format_token_escapes_control_and_format_chars(
+    surface: str,
+    expected: str,
+) -> None:
+    assert format_token(_make_token(surface)) == f"{expected}  [control]"
 
 
 @pytest.mark.parametrize("surface", ["Adrian", "Python3", "120000", "アドリアン"])
@@ -355,6 +413,45 @@ def test_format_scan_aligns_columns_by_visual_width_and_skips_spaces() -> None:
     )
 
 
+def test_format_scan_caps_alignment_width_for_long_tokens() -> None:
+    long_run = "a" * (MAX_ALIGN_WIDTH + 40)
+    eat_match = ResolvedMatch(
+        entry=Entry(
+            id="1358280",
+            kanji=("食べる",),
+            readings=("たべる",),
+            pos=("v1", "vt"),
+            glosses=("to eat",),
+        ),
+        applied_rules=("past",),
+    )
+    tokens = (
+        _make_token(long_run),
+        _make_token("食べた", (eat_match,)),
+        _make_token("。"),
+    )
+
+    assert format_scan(tokens) == "\n".join(
+        [
+            f"{long_run}  [unknown]",
+            "食べた  -> 食べる [たべる] (v1; vt) [past]: to eat",
+            "。      [punct]",
+        ]
+    )
+
+
+def test_format_scan_all_tokens_exceeding_max_align_width() -> None:
+    first = "a" * (MAX_ALIGN_WIDTH + 5)
+    second = "b" * (MAX_ALIGN_WIDTH + 10)
+
+    assert format_scan((_make_token(first), _make_token(second))) == "\n".join(
+        [
+            f"{first}  [unknown]",
+            f"{second}  [unknown]",
+        ]
+    )
+
+
 def test_cli_scan_compact_mixed_text(
     sample_xml_path: Path,
     capsys: pytest.CaptureFixture[str],
@@ -372,6 +469,25 @@ def test_cli_scan_compact_mixed_text(
     assert lines[2].startswith("食べた  -> 食べる [たべる]")
     assert "[past]" in lines[2]
     assert lines[3] == "。      [punct]"
+
+
+def test_cli_scan_escapes_control_and_format_characters(
+    sample_xml_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    exit_code = main(["scan", "食べる\x1b[31m\u200b", "--dict", str(sample_xml_path)])
+    captured = capsys.readouterr()
+
+    assert exit_code == 0
+    assert captured.err == ""
+    assert "\x1b" not in captured.out
+    assert "\u200b" not in captured.out
+    lines = captured.out.splitlines()
+    assert lines[0].startswith("食べる  -> 食べる [たべる]")
+    assert lines[1] == r"\x1b    [control]"
+    assert lines[2] == "[       [punct]"
+    assert lines[3] == "31m     [unknown]"
+    assert lines[4] == r"\u200b  [control]"
 
 
 def test_cli_scan_verbose_expands_candidates(
@@ -441,3 +557,46 @@ def test_cli_scan_invalid_dict_returns_2(
     assert exit_code == 2
     assert captured.out == ""
     assert "failed to load dictionary" in captured.err
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        pytest.param(["lookup", "食べる"], id="lookup"),
+        pytest.param(["scan", "食べる"], id="scan"),
+    ],
+)
+def test_cli_broken_pipe_without_fileno_returns_1(
+    sample_xml_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    argv: list[str],
+) -> None:
+    with monkeypatch.context() as mp:
+        mp.setattr(sys, "stdout", _BrokenPipeStream())
+        exit_code = main([*argv, "--dict", str(sample_xml_path)])
+
+    captured = capsys.readouterr()
+    assert exit_code == 1
+    assert captured.err == ""
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX pipe EPIPE semantics")
+def test_cli_scan_broken_pipe_redirects_fd_to_devnull(
+    sample_xml_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    read_fd, write_fd = os.pipe()
+    os.close(read_fd)
+
+    with os.fdopen(write_fd, "w", encoding="utf-8") as broken_stdout:
+        with monkeypatch.context() as mp:
+            mp.setattr(sys, "stdout", broken_stdout)
+            exit_code = main(
+                ["scan", "きる 食べた", "-v", "--dict", str(sample_xml_path)]
+            )
+
+    captured = capsys.readouterr()
+    assert exit_code == 1
+    assert captured.err == ""

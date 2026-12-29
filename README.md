@@ -11,7 +11,7 @@ Given an inflected Japanese word or an unsegmented sentence, `genkei` reverses c
 - **Streaming JMdict parser:** Constant-memory XML ingestion via `xml.etree.ElementTree.iterparse`, with DTD entity resolution via `xml.parsers.expat` so `Entry.pos` preserves canonical short JMdict codes (e.g. `v1`, `v5r`, `adj-i`).
 - **NFKC-normalized index:** Native `dict`-backed lookup index normalizing Unicode forms (NFD dakuten, half-width katakana, full-width ASCII) at both index and query time.
 - **Rule-driven BFS deinflection engine & dictionary-validated resolver:** Declarative breadth-first search over `(text, Condition)` states with `enum.Flag` POS bitmasks, internal chaining states (`TE_FORM`, `PAST`), table-generated godan rules, an entry-only expansion invariant guaranteeing finite termination, an audited three-bucket JMdict POS-to-`Condition` map, and a `resolve()` layer validating candidates against JMdict with deterministic BFS ordering and `entry.id` deduplication. Covers ichidan (`v1`, `v1-s`), godan (including `v5k-s`, `v5aru`, and regular forms of `v5r-i`/`v5u-s`), *i*-adjectives (`adj-i`, `adj-ix`), core irregulars (`する`, `来る`/`くる`, regular forms of `vs-s`), `vs` noun compounds (`勉強した` → `勉強`), copula (`だ`/`です`), voice/potential (including short causative-passive), volitional, imperative, conditionals (`-ば`, `-たら`), and continuous/completion/preparatory auxiliaries.
-- **Longest-match greedy scanner (`v0.1.0` baseline):** Segments unsegmented Japanese text on top of `resolve()` with compact and `-v`/`--verbose` CLI output, Unicode visual-width column alignment, and explicit `[punct]` / `[unknown]` token classification (weighted DAG/Viterbi segmentation and frequency ranking deferred to `v0.2`).
+- **Longest-match greedy scanner (`v0.1.0` baseline):** Segments unsegmented Japanese text on top of `resolve()` with compact and `-v`/`--verbose` CLI output, Unicode visual-width column alignment, escaped control/format characters, and explicit `[punct]` / `[symbol]` / `[control]` / `[unknown]` token classification (weighted DAG/Viterbi segmentation and frequency ranking deferred to `v0.2`).
 - **Zero runtime dependencies:** Pure Python 3.13 standard library, strictly typed (`mypy --strict`), linted with `ruff`, and verified with `pytest` in CI.
 
 ## Setup & Dictionary Data
@@ -78,11 +78,16 @@ uv run genkei scan 日本に住んでいる
 住んでいる  -> 住む [すむ] (v5m; vi) [te-form -> continuous]: to live (of humans); to reside ...
 ```
 
-By default, `scan` shows one compact line per token (top candidate, truncated glosses, and `(+N more)` for additional matches), omits whitespace-only gaps, and marks unmatched punctuation/symbols as `[punct]` and unmatched words as `[unknown]`. Pass `-v` / `--verbose` to expand all candidate matches and full glosses, and `-d` / `--dict` to specify a custom dictionary path:
+By default, `scan` shows one compact line per token (top candidate, truncated glosses, and `(+N more)` for additional matches), omits whitespace-only gaps, and classifies unmatched tokens as `[punct]`, `[symbol]`, `[control]` (escaped), or `[unknown]`. Pass `-v` / `--verbose` to expand all candidate matches and full glosses, and `-d` / `--dict` to specify a custom dictionary path:
 
 ```bash
 uv run genkei scan "日本に住んでいる。" -v
 ```
+
+### Exit codes
+
+- **`genkei lookup`:** `0` when at least one entry matches; `1` when no entries are found (or if stdout is closed by a downstream pipe); `2` on dictionary load or CLI usage errors.
+- **`genkei scan`:** `0` for any valid scan — including empty, whitespace-only, or all-unknown input — since `scan` acts as a tokenizer/filter; `1` if stdout is closed by a downstream pipe; `2` on dictionary load or CLI usage errors.
 
 ### Python API (resolver, deinflector & scanner)
 
@@ -152,12 +157,15 @@ The deinflector and resolver share the same NFKC-only normalization policy as `D
 
 `genkei lookup` (deinflection + POS-validated resolution) is the core of `v0.1.0`. `genkei scan` is an **unweighted greedy longest-match baseline** built on top of `resolve()`, without candidate frequency ranking or lattice/Viterbi cost scoring:
 
-- **Measured segmentation baseline (`JMdict_e`, `2026-12-20`):** Evaluated on a self-curated 60-sentence set (30 kanji-anchored sentences and 30 `noun + particle + kana` sentences):
-  - **Kanji-anchored text:** **30/30 (100%)** valid segmentations — 19 exact surface matches, 7 *suru*-verb (`vs`) lemmatizations (e.g., `勉強しています` → `勉強`), and 4 valid `JMdict` multi-word entries (e.g., `雨が降る`, `誕生日プレゼント`); 0 boundary errors.
-  - **`noun + particle + kana` text:** **11/30 (36.7%)** valid (10 exact, 1 valid lexicalized expression) and **19/30 (63.3%)** boundary errors — primarily particles greedily merging with the start of a following kana word (e.g., `猫はとても` → `猫 | はと | ても`), greedy + deinflection interactions (e.g., `会議はもう` → `はもう` from `食む`), or false lexicalized matches without frequency/context weighting (e.g., `今日は` → *hello* instead of `今日` + `は`).
+- **Reproducible golden suite (`tests/test_scanner_golden.py`):** Run `uv run pytest tests/test_scanner_golden.py` against `data/JMdict_e` (`2026-12-20`). Of the 20 hand-written golden sentences, **15 pass** (including lexicalized JMdict expressions such as `に関して`, `1人で`, and `そこに`) and **5 are tracked as `xfail(strict=True)`** documenting the concrete failure modes of unweighted greedy matching:
+  - **Particle + kana absorption:** `本があった` → `本 | があ | っ | たの | で` (`v5r_i_and_neg_past`).
+  - **Kanji compound ambiguity:** `今日本に住んでいます` → `今日 | 本に | 住んでいます` (`greedy_kyou_hon`).
+  - **Unmodeled bare *masu*-stem:** `寿司を食べに行く` → `寿司 | を | 食 | べに | 行く` (`greedy_bare_masu_stem`).
+  - **Number + counter split:** `会議は3時間続いた` → `会議 | は | 3時 | 間 | 続いた` (`greedy_sanji_kan`).
+  - **Out-of-vocabulary katakana names:** `アドリアン` → `アド | リア | ン` (`greedy_katakana_name`).
 - **Unranked top candidate in compact mode:** Because `ke_pri` / `re_pri` priority tags are deferred to `v0.2`, compact CLI output shows the first candidate in dictionary order (e.g., `荷` ahead of the particle `に`, with remaining candidates behind `(+N more)` unless `-v` / `--verbose` is passed).
-- **CLI display policy:** Unmatched whitespace tokens are omitted; unmatched Unicode punctuation and symbols (`P` / `S` categories) are labeled `[punct]`; remaining unmatched spans (Latin text, digits, out-of-vocabulary words) are labeled `[unknown]`.
-- **Planned for `v0.2`:** Priority-based candidate ranking and weighted DAG/Viterbi segmentation to resolve kana-boundary ambiguity.
+- **CLI display policy:** Unmatched whitespace tokens are omitted; unmatched Unicode punctuation (`P`) is labeled `[punct]`, symbols (`S`, including currency and emoji) are labeled `[symbol]`, control and format characters (`C`) are escaped (`\x..` / `\u....` / `\U........`) and labeled `[control]`, and remaining unmatched spans (Latin text, digits, out-of-vocabulary words) are labeled `[unknown]`. Column alignment caps at visual width `20` (`MAX_ALIGN_WIDTH`) so long unmatched runs do not push subsequent arrows off-screen.
+- **Planned for `v0.2`:** Priority-based candidate ranking and weighted DAG/Viterbi segmentation to resolve kana-boundary and compound-boundary ambiguity.
 
 ## Benchmarks
 

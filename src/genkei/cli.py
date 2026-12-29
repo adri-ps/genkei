@@ -1,4 +1,6 @@
 import argparse
+import io
+import os
 import sys
 import unicodedata
 from collections.abc import Sequence
@@ -10,16 +12,44 @@ from genkei.scanner import Token, scan
 
 DEFAULT_DICT_PATH = Path("data/JMdict_e")
 MAX_COMPACT_GLOSSES = 2
+MAX_ALIGN_WIDTH = 20
 
 
-def _display_width(text: str) -> int:
-    return sum(
-        2 if unicodedata.east_asian_width(ch) in {"F", "W"} else 1 for ch in text
+def _escape_char(ch: str) -> str:
+    code = ord(ch)
+    if code <= 0xFF:
+        return f"\\x{code:02x}"
+    if code <= 0xFFFF:
+        return f"\\u{code:04x}"
+    return f"\\U{code:08x}"
+
+
+def _sanitize_surface(text: str) -> str:
+    return "".join(
+        _escape_char(ch) if unicodedata.category(ch)[0] == "C" else ch for ch in text
     )
 
 
-def _is_punctuation(text: str) -> bool:
-    return bool(text) and all(unicodedata.category(ch)[0] in {"P", "S"} for ch in text)
+def _display_width(text: str) -> int:
+    width = 0
+    for ch in text:
+        if unicodedata.category(ch) in {"Mn", "Me"}:
+            continue
+        width += 2 if unicodedata.east_asian_width(ch) in {"F", "W"} else 1
+    return width
+
+
+def _unmatched_label(surface: str) -> str:
+    if not surface:
+        return "[unknown]"
+    categories = {unicodedata.category(ch)[0] for ch in surface}
+    if categories == {"C"}:
+        return "[control]"
+    if categories == {"P"}:
+        return "[punct]"
+    if categories == {"S"}:
+        return "[symbol]"
+    return "[unknown]"
 
 
 def _format_header(entry: Entry) -> str:
@@ -71,14 +101,14 @@ def format_token(
     if not token.matches and token.surface.isspace():
         return None
 
-    padding = " " * (max(0, surface_width - _display_width(token.surface)) + 2)
+    display_surface = _sanitize_surface(token.surface)
+    padding = " " * (max(0, surface_width - _display_width(display_surface)) + 2)
 
     if not token.matches:
-        label = "[punct]" if _is_punctuation(token.surface) else "[unknown]"
-        return f"{token.surface}{padding}{label}"
+        return f"{display_surface}{padding}{_unmatched_label(token.surface)}"
 
     if verbose and len(token.matches) > 1:
-        lines = [token.surface]
+        lines = [display_surface]
         lines.extend(
             f"  {_format_scan_match(match, verbose=True)}" for match in token.matches
         )
@@ -87,7 +117,7 @@ def format_token(
     first = _format_scan_match(token.matches[0], verbose=verbose)
     extra = len(token.matches) - 1
     suffix = f" (+{extra} more)" if extra > 0 else ""
-    return f"{token.surface}{padding}-> {first}{suffix}"
+    return f"{display_surface}{padding}-> {first}{suffix}"
 
 
 def format_scan(tokens: Sequence[Token], *, verbose: bool = False) -> str:
@@ -97,7 +127,11 @@ def format_scan(tokens: Sequence[Token], *, verbose: bool = False) -> str:
     if not visible:
         return ""
 
-    surface_width = max(_display_width(token.surface) for token in visible)
+    widths = [_display_width(_sanitize_surface(token.surface)) for token in visible]
+    surface_width = max(
+        (width for width in widths if width <= MAX_ALIGN_WIDTH),
+        default=0,
+    )
     lines = [
         formatted
         for token in visible
@@ -125,6 +159,24 @@ def _load_dictionary(dict_path: Path) -> Dictionary | None:
             file=sys.stderr,
         )
         return None
+
+
+def _write_stdout(text: str) -> int:
+    try:
+        print(text)
+        sys.stdout.flush()
+    except BrokenPipeError:
+        try:
+            stdout_fd = sys.stdout.fileno()
+        except (AttributeError, io.UnsupportedOperation, OSError, ValueError):
+            return 1
+        devnull_fd = os.open(os.devnull, os.O_WRONLY)
+        try:
+            os.dup2(devnull_fd, stdout_fd)
+        finally:
+            os.close(devnull_fd)
+        return 1
+    return 0
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -188,11 +240,13 @@ def main(argv: Sequence[str] | None = None) -> int:
 
         matches = resolve(term, dictionary)
         if not matches:
-            print(f"No entries found for '{term}'.", file=sys.stderr)
+            print(
+                f"No entries found for '{_sanitize_surface(term)}'.",
+                file=sys.stderr,
+            )
             return 1
 
-        print("\n\n".join(format_match(match) for match in matches))
-        return 0
+        return _write_stdout("\n\n".join(format_match(match) for match in matches))
 
     if args.command == "scan":
         text: str = args.text
@@ -203,7 +257,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
         output = format_scan(scan(text, dictionary), verbose=verbose)
         if output:
-            print(output)
+            return _write_stdout(output)
         return 0
 
     msg = f"Unhandled command: {args.command!r}"
