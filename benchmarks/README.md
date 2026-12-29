@@ -23,3 +23,40 @@ Recorded before running `benchmarks/bench.py` or `cProfile`:
    - *To check in `cProfile`:* `tottime` and call counts of `Flag` bitwise operations (`__and__`, `__bool__`) vs. suffix matching (`str.endswith`) and string slicing/concatenation.
 3. **Scanning (`scan`):** Dominated by the fan-out of `resolve()` calls across the greedy longest-match window (up to `MAX_WORD_LEN = 20` probes per offset), multiplying calls to `deinflect()` and `pos_to_condition()` even on unmatched substrings.
    - *To check in `cProfile`:* Fraction of `scan()`'s `cumtime` spent in `deinflect()` vs. `dictionary.lookup()` and `pos_to_condition()`, plus total `resolve()` calls per scanned character.
+
+## Measurements & Profiling Findings (M4)
+
+### Test Environment
+
+- **Runtime:** Python 3.13.2 (CPython), Linux (`x86_64`, 24 CPUs)
+- **Dataset:** `data/JMdict_e` — 219,537 entries, 60.5 MiB, created `2026-12-20`, `sha256: 273edc271b0d`
+
+### Hypothesis Evaluation (`cProfile`)
+
+1. **Cold load (`Dictionary.from_jmdict`) — Confirmed.**
+   - Wall clock: **3.896 s**, Peak RSS: **273.0 MiB**.
+   - Under `cProfile` (9.21 s instrumented), time is spread across XML streaming (`ElementTree.iterator` 4.20 s, `XMLParser.feed` 1.23 s) and `_parse_jmdict_entry` (3.03 s, including `Element.findall` / `ElementPath` at 1.59 s). No single Python helper dominates. Cold-start latency per CLI invocation remains a known `v0.1.0` limitation; SQLite persistence is deferred to `v0.2`.
+2. **Deinflection (`deinflect`) — Confirmed (more extreme than expected).**
+   - 10,000 calls triggered **119.1M function calls** (16.77 s instrumented).
+   - **82.8%** (13.89 s) went strictly to `enum.Flag.__and__` (11.53M calls, cascading into 34.6M `_get_value` and 34.6M `isinstance` calls) and `enum.Flag.__bool__` (11.53M calls), compared to **1.2%** (0.20 s) in `str.endswith` (3.12M calls). Two issues compounded: `Condition` bitwise checks ran *before* `str.endswith()`, and every BFS state scanned the entire `RULES` table linearly.
+3. **Scanning (`scan`) — Partially confirmed, partially refuted.**
+   - *Confirmed:* `resolve()` fan-out is real (14,650 calls across 4,375 chars, ~3.35 calls/char) and accounts for **99.7%** of `scan()`'s `cumtime`.
+   - *Refuted:* `pos_to_condition()` (0.25% of `resolve()`) and `dictionary.lookup()` (0.34% of `scan()`) are not bottlenecks. **98.0%** of `scan()` and **98.6%** of `resolve()` were spent inside `deinflect()`.
+
+### Optimization & Ablation (`src/genkei/deinflector.py`)
+
+Because `deinflect()` accounted for virtually all hot-path runtime, we evaluated three targeted variants in `src/genkei/deinflector.py` with zero API or behavioral changes (all unit tests and the golden scanner suite pass unchanged):
+
+| Variant | `deinflect()` median | `resolve()` median | `scan()` median (throughput) | `cProfile scan` calls (`Flag.__and__` / `endswith`) |
+|---|---:|---:|---:|---:|
+| **Baseline (M3)** | 314.32 µs/call (3,181/s) | 321.26 µs/lookup (3,113/s) | 3.28 ms/sent (4,451 chars/s) | 36.45M (3.21M / 3.78M) |
+| **Short-circuit `if` only** (`endswith` first) | 24.78 µs/call (12.7×) | 28.82 µs/lookup (11.1×) | 0.45 ms/sent (32,218 chars/s, 7.2×) | 7.68M (33.8k / 6.82M) |
+| **Compiled `NamedTuple` + `int` masks + last-char index** | 10.04 µs/call (31.3×) | 14.43 µs/lookup (22.3×) | 0.18 ms/sent (81,613 chars/s, 18.3×) | 0.97M (28.0k / 0.23M) |
+| **Shipped: last-char index + short-circuit `if`** | **6.69 µs/call (47.0×)** | **10.88 µs/lookup (29.5×)** | **0.14 ms/sent (102,186 chars/s, 23.0×)** | **1.27M (33.8k / 0.39M)** |
+
+*(Cold load remained unchanged across all variants at ~3.9–4.1 s and ~272 MiB peak RSS.)*
+
+#### Key Takeaways
+
+- **Both changes multiply:** Reordering the `if` so `str.endswith()` short-circuits `Condition` checks delivered **12.7×** on `deinflect()` (**7.2×** on `scan()`), cutting `Flag.__and__` calls in `scan()` from 3.21M to 33.8k (of which 28.0k live in `resolver.py` and only 5,750 remain in `deinflect()`). Grouping `RULES` by `match_suffix[-1]` multiplied that by another **3.7×** (`deinflect`) / **3.2×** (`scan`) by cutting `str.endswith()` calls by **94.3%** (6.82M → 388k).
+- **Simpler beat over-engineered:** The heavier `NamedTuple` + raw `int` bitmask variant looked slightly faster under `cProfile` (0.203 s vs. 0.233 s) purely due to per-call profiler overhead on extra `str.endswith()` calls, but was **25–50% slower in real wall-clock time** because unpacking an 8-field tuple per rule added Python loop overhead even on rejected rules. The shipped version adds ~10 lines of indexing code, keeps full `Condition` typing, and clears **100k chars/s** in `scan()`.

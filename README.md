@@ -4,7 +4,7 @@ A rule-based Japanese deinflector and lexical scanner in pure Python, backed by 
 
 Given an inflected Japanese word or an unsegmented sentence, `genkei` reverses chained conjugation rules via breadth-first search (BFS) with bitmask part-of-speech constraints to recover dictionary forms (*genkei*), and segments continuous text into candidate dictionary matches.
 
-> **Status:** Milestones 1–3 complete (streaming JMdict parser, NFKC-normalized lookup index, BFS deinflection engine, audited JMdict POS-to-`Condition` map, dictionary-validated resolver, unweighted longest-match greedy scanner, and `genkei lookup` / `genkei scan` CLI). Milestones 4–5 (reproducible benchmarks, profiling, and release polish) up next for `v0.1.0`.
+> **Status:** Milestones 1–4 complete (streaming JMdict parser, NFKC-normalized lookup index, indexed BFS deinflection engine, audited JMdict POS-to-`Condition` map, dictionary-validated resolver, unweighted longest-match greedy scanner, `genkei lookup` / `genkei scan` CLI, and reproducible `cProfile`-driven benchmarks). Milestone 5 (release polish for `v0.1.0`) up next.
 
 ## Highlights
 
@@ -141,6 +141,7 @@ src/genkei/
 - **Unmarked search-only forms (`sK`):** Search-only kanji variants are indexed so non-standard spellings remain searchable, though the CLI currently displays them alongside regular spellings without distinguishing them.
 - **Priority tags deferred to `v0.2`:** `ke_pri` and `re_pri` markers are not yet extracted, so lookups return entries in dictionary order. Extracting them is deferred to `v0.2` to rank homophones (e.g., `こう`) and weight edges in the minimum-cost DAG segmenter.
 - **Strict NFKC-only lookup normalization:** Indexed forms and queries in `Dictionary.lookup` are normalized with Unicode NFKC only (unifying full-width/half-width forms, decomposed marks, and compatibility characters). Lookups remain exact otherwise — no katakana/hiragana folding, Latin case folding, or whitespace trimming is performed.
+- **Cold-start XML parsing latency:** `Dictionary.from_jmdict` reparses the ~60 MiB `JMdict_e` XML on every CLI invocation (~3.9–4.1 s, ~272 MiB peak RSS). Warm in-process lookups and scans are sub-millisecond; pre-indexed SQLite persistence to eliminate CLI cold-start cost is deferred to `v0.2`.
 
 ### Deinflection & Resolution (M2)
 
@@ -169,18 +170,25 @@ The deinflector and resolver share the same NFKC-only normalization policy as `D
 
 ## Benchmarks
 
-Measured locally against `data/JMdict_e` (219,537 entries; JMdict creation date `2026-12-20`, SHA-256 prefix `273edc271b0d`) for a single cold CLI lookup (`genkei lookup 食べる`), including process startup, XML parsing, and index construction. This serves as the baseline for future optimizations.
+Measured locally with `uv run python benchmarks/bench.py` on Python 3.13.2 (CPython, Linux `x86_64`) against `data/JMdict_e` (219,537 entries, 60.5 MiB, created `2026-12-20`, `sha256: 273edc271b0d`).
 
-| Milestone | Backend | Cold lookup time | Peak RSS | Notes |
-| --- | --- | --- | --- | --- |
-| **M1 (baseline)** | Streaming `ElementTree` XML → in-memory `dict` | ~3.95 s | ~268 MB | Reparses `JMdict_e` XML on every CLI invocation |
+| Workload | M3 baseline | M4 optimized | Speedup |
+| --- | ---: | ---: | ---: |
+| **Cold load (`Dictionary.from_jmdict`)** | 3.896 s · 273.0 MiB RSS | 4.136 s · 272.0 MiB RSS | — (XML-bound) |
+| **Warm `deinflect()` (median)** | 314.32 µs/call (3,181/s) | **6.69 µs/call (149,528/s)** | **47.0×** |
+| **Warm `resolve()` (median)** | 321.26 µs/lookup (3,113/s) | **10.88 µs/lookup (91,874/s)** | **29.5×** |
+| **Warm `scan()` (median)** | 3.28 ms/sentence (4,451 chars/s) | **0.14 ms/sentence (102,186 chars/s)** | **23.0×** |
+
+Profiling with `cProfile` showed that `deinflect()` accounted for ~98% of warm `resolve()` and `scan()` time due to evaluating `enum.Flag` bitmasks before suffix matching across a linear scan of `RULES`. Grouping `RULES` by `match_suffix[-1]` and short-circuiting with `str.endswith()` first cut `scan()` function calls by 96.5% (36.45M → 1.27M) with no API or behavioral changes.
+
+Cold load remains ~3.9–4.1 s per CLI invocation because `JMdict_e` XML is parsed on startup (SQLite persistence is planned for `v0.2`). See [`benchmarks/README.md`](benchmarks/README.md) for pre-measurement hypotheses, full `cProfile` findings, and the ablation study across all four tested variants.
 
 ## Development
 
 ```bash
 uv run ruff check .
 uv run ruff format --check .
-uv run mypy src tests
+uv run mypy src tests benchmarks
 ```
 
 Run the fast unit and fixture test suite (does not require `data/JMdict_e`):
