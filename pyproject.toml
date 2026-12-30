@@ -1,10 +1,25 @@
 [project]
 name = "genkei"
 version = "0.1.0"
-description = "Japanese morphological deinflector and lexical scanner"
+description = "Rule-based Japanese deinflector and lexical scanner backed by JMdict"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.13"
+keywords = ["japanese", "jmdict", "deinflector", "lemmatizer", "nlp"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Natural Language :: Japanese",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Text Processing :: Linguistic",
+    "Typing :: Typed",
+]
 dependencies = []
+
+[project.urls]
+Repository = "https://github.com/adri-ps/genkei"
 
 [project.scripts]
 genkei = "genkei.cli:main"
