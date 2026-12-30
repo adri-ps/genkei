@@ -107,16 +107,16 @@ def format_token(
     if not token.matches:
         return f"{display_surface}{padding}{_unmatched_label(token.surface)}"
 
-    if verbose and len(token.matches) > 1:
+    first_match, *rest = token.matches
+    if verbose and rest:
         lines = [display_surface]
         lines.extend(
             f"  {_format_scan_match(match, verbose=True)}" for match in token.matches
         )
         return "\n".join(lines)
 
-    first = _format_scan_match(token.matches[0], verbose=verbose)
-    extra = len(token.matches) - 1
-    suffix = f" (+{extra} more)" if extra > 0 else ""
+    first = _format_scan_match(first_match, verbose=verbose)
+    suffix = f" (+{len(rest)} more)" if rest else ""
     return f"{display_surface}{padding}-> {first}{suffix}"
 
 
