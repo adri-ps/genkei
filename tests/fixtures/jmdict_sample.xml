@@ -1,4 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Adapted excerpt of JMdict (JMdict_e) used as a minimal test fixture.
+  Source: Electronic Dictionary Research and Development Group (EDRDG),
+  https://www.edrdg.org/jmdict/j_jmdict.html
+  License: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0),
+  https://creativecommons.org/licenses/by-sa/4.0/
+  Modifications: Trimmed to 15 representative entries and minimal DTD entity
+  definitions for unit and parser testing.
+-->
 <!DOCTYPE JMdict [
 <!ENTITY n "noun (common) (futsuumeishi)">
 <!ENTITY v1 "Ichidan verb">
