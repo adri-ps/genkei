@@ -27,7 +27,7 @@ jobs:
         run: uv run ruff format --check .
 
       - name: Type check (mypy)
-        run: uv run mypy src tests
+        run: uv run mypy src tests benchmarks
 
       - name: Tests (pytest)
         run: uv run pytest

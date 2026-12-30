@@ -1,5 +1,8 @@
+from collections import deque
+
 import pytest
 
+from genkei import deinflector as deinflector_mod
 from genkei._normalize import normalize
 from genkei.deinflector import Candidate, deinflect
 from genkei.rules import INTERNAL_CONDITIONS, RULES, Condition, Rule
@@ -1654,3 +1657,165 @@ def test_rules_invariants() -> None:
             assert rule.replacement_suffix != ""
         if len(rule.replacement_suffix) > len(rule.match_suffix):
             assert rule.conditions_in == Condition.NONE
+
+
+def _linear_deinflect(
+    text: str,
+    *,
+    rules: tuple[Rule, ...] = RULES,
+) -> tuple[Candidate, ...]:
+    """Unindexed linear BFS reference oracle for differential testing."""
+    text = normalize(text)
+    if not text:
+        return ()
+
+    initial = Candidate(text, Condition.NONE, ())
+    visited: set[tuple[str, Condition]] = {(initial.text, initial.conditions)}
+    queue: deque[Candidate] = deque([initial])
+    results: list[Candidate] = [initial]
+
+    while queue:
+        current = queue.popleft()
+        for rule in rules:
+            if (
+                (
+                    current.conditions == Condition.NONE
+                    or rule.conditions_in & current.conditions
+                )
+                and current.text.endswith(rule.match_suffix)
+                and (
+                    rule.allow_empty_stem or len(current.text) > len(rule.match_suffix)
+                )
+            ):
+                replaced_text = (
+                    current.text.removesuffix(rule.match_suffix)
+                    + rule.replacement_suffix
+                )
+                state = (replaced_text, rule.conditions_out)
+                if state in visited:
+                    continue
+                visited.add(state)
+                candidate = Candidate(
+                    replaced_text,
+                    rule.conditions_out,
+                    current.applied_rules + (rule.name,),
+                )
+                results.append(candidate)
+                queue.append(candidate)
+
+    return tuple(results)
+
+
+def test_empty_match_suffix_raises_value_error() -> None:
+    bad_rules = (Rule("bad", Condition.NONE, Condition.V1, "", "る"),)
+    with pytest.raises(ValueError, match="non-empty match_suffix"):
+        deinflect("食べる", rules=bad_rules)
+
+
+def test_empty_intermediate_text_does_not_crash() -> None:
+    shrinking_rules = (
+        Rule(
+            "strip-all",
+            Condition.NONE,
+            Condition.V1,
+            "た",
+            "",
+            allow_empty_stem=True,
+        ),
+        Rule("after-empty", Condition.V1, Condition.V1, "る", "す"),
+    )
+    assert deinflect("た", rules=shrinking_rules) == (
+        Candidate("た", Condition.NONE, ()),
+        Candidate("", Condition.V1, ("strip-all",)),
+    )
+
+
+def test_bucket_preserves_rule_order_for_same_last_char() -> None:
+    same_last_char_rules = (
+        Rule("first", Condition.NONE, Condition.V1, "た", "る"),
+        Rule("second", Condition.NONE, Condition.V5R, "た", "る"),
+        Rule("third", Condition.NONE, Condition.V5K, "いた", "く"),
+    )
+    assert deinflect("書いた", rules=same_last_char_rules) == (
+        Candidate("書いた", Condition.NONE, ()),
+        Candidate("書いる", Condition.V1, ("first",)),
+        Candidate("書いる", Condition.V5R, ("second",)),
+        Candidate("書く", Condition.V5K, ("third",)),
+    )
+
+
+def test_empty_rules_table_returns_only_original() -> None:
+    assert deinflect("食べた", rules=()) == (Candidate("食べた", Condition.NONE, ()),)
+
+
+def test_rebound_module_rules_does_not_use_stale_default_cache(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    custom_rules = (Rule("only-rule", Condition.NONE, Condition.V1, "た", "x"),)
+    monkeypatch.setattr(deinflector_mod, "RULES", custom_rules)
+    assert deinflect("食べた", rules=custom_rules) == (
+        Candidate("食べた", Condition.NONE, ()),
+        Candidate("食べx", Condition.V1, ("only-rule",)),
+    )
+
+
+def test_deinflect_matches_linear_oracle_on_default_rules() -> None:
+    bare_suffixes = dict.fromkeys(rule.match_suffix for rule in RULES)
+    samples = (
+        "",
+        "食べる",
+        "日本",
+        "に",
+        "する",
+        "大きい",
+        "食べた",
+        "食べなかった",
+        "食べさせられなかった",
+        "飲まされなかったら",
+        "飲ませられてた",
+        "住んでいる",
+        "勉強しています",
+        "勉強させられなかったら",
+        "書かされた",
+        "大きくなかった",
+        "静かだった",
+        "行っちゃう",
+        "来ていた",
+        "持ってこられなかった",
+        "おっしゃっていなかった",
+        "よかったら",
+        "じゃなかったら",
+        "待て",
+        "食べられた",
+        "くれ",
+        "あった",
+        "たへ\u3099た",
+        "ｺﾋﾟｰした",
+        "アドリアン",
+        "hello",
+        *bare_suffixes,
+    )
+    for surface in samples:
+        assert deinflect(surface) == _linear_deinflect(surface)
+
+
+def test_deinflect_matches_linear_oracle_on_custom_rules() -> None:
+    custom_rules = (
+        Rule("a-v1", Condition.NONE, Condition.V1, "た", "る"),
+        Rule("b-v5r", Condition.NONE, Condition.V5R, "た", "る"),
+        Rule("c-long", Condition.NONE, Condition.V5K, "いた", "く"),
+        Rule(
+            "d-empty",
+            Condition.NONE,
+            Condition.V1,
+            "x",
+            "",
+            allow_empty_stem=True,
+        ),
+        Rule("e-expand", Condition.NONE, Condition.V1_S, "くれ", "くれる"),
+        Rule("f-chain", Condition.V1, Condition.V5S, "る", "す"),
+    )
+    for surface in ("書いた", "食べた", "x", "くれ", "ax", "猫", ""):
+        assert deinflect(surface, rules=custom_rules) == _linear_deinflect(
+            surface, rules=custom_rules
+        )
