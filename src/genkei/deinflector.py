@@ -21,7 +21,8 @@ def _index_rules(rules: tuple[Rule, ...]) -> dict[str, tuple[Rule, ...]]:
     return {ch: tuple(group) for ch, group in buckets.items()}
 
 
-_DEFAULT_RULES_BY_LAST_CHAR = _index_rules(RULES)
+_CACHED_RULES = RULES
+_DEFAULT_RULES_BY_LAST_CHAR = _index_rules(_CACHED_RULES)
 
 
 def deinflect(
@@ -45,7 +46,7 @@ def deinflect(
         return ()
 
     by_last_char = (
-        _DEFAULT_RULES_BY_LAST_CHAR if rules is RULES else _index_rules(rules)
+        _DEFAULT_RULES_BY_LAST_CHAR if rules is _CACHED_RULES else _index_rules(rules)
     )
 
     initial = Candidate(text, Condition.NONE, ())

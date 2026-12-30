@@ -170,16 +170,16 @@ The deinflector and resolver share the same NFKC-only normalization policy as `D
 
 ## Benchmarks
 
-Measured locally with `uv run python benchmarks/bench.py` on Python 3.13.2 (CPython, Linux `x86_64`) against `data/JMdict_e` (219,537 entries, 60.5 MiB, created `2026-12-20`, `sha256: 273edc271b0d`).
+Measured locally with `uv run python benchmarks/bench.py` on Python 3.13.2 (CPython, Linux `x86_64`) against `data/JMdict_e` (219,537 entries, 60.5 MiB, created `2026-12-20`, `sha256: 273edc271b0d`). Warm numbers are medians of round means across 7 rounds (~1–2% run-to-run variation) **on the harness's 20-query mix and 12-sentence corpus**.
 
-| Workload | M3 baseline | M4 optimized | Speedup |
+| Workload | M3 baseline (`227780d`) | M4 optimized | Speedup (on this mix) |
 | --- | ---: | ---: | ---: |
-| **Cold load (`Dictionary.from_jmdict`)** | 3.896 s · 273.0 MiB RSS | 4.136 s · 272.0 MiB RSS | — (XML-bound) |
-| **Warm `deinflect()` (median)** | 314.32 µs/call (3,181/s) | **6.69 µs/call (149,528/s)** | **47.0×** |
-| **Warm `resolve()` (median)** | 321.26 µs/lookup (3,113/s) | **10.88 µs/lookup (91,874/s)** | **29.5×** |
-| **Warm `scan()` (median)** | 3.28 ms/sentence (4,451 chars/s) | **0.14 ms/sentence (102,186 chars/s)** | **23.0×** |
+| **Cold load (`Dictionary.from_jmdict`)** | 3.9 s · 273 MiB RSS | 3.9 s · 272 MiB RSS | — (XML-bound) |
+| **Warm `deinflect()` (round mean)** | 314 µs/call (3,180/s) | **6.5 µs/call (154,600/s)** | **~49×** |
+| **Warm `resolve()` (round mean)** | 321 µs/lookup (3,110/s) | **10.6 µs/lookup (94,200/s)** | **~30×** |
+| **Warm `scan()` (round mean)** | 3.28 ms/sentence (4,450 chars/s) | **0.14 ms/sentence (105,100 chars/s)** | **~24×** |
 
-Profiling with `cProfile` showed that `deinflect()` accounted for ~98% of warm `resolve()` and `scan()` time due to evaluating `enum.Flag` bitmasks before suffix matching across a linear scan of `RULES`. Grouping `RULES` by `match_suffix[-1]` and short-circuiting with `str.endswith()` first cut `scan()` function calls by 96.5% (36.45M → 1.27M) with no API or behavioral changes.
+Profiling with `cProfile` showed that `deinflect()` accounted for ~98% of warm `resolve()` and `scan()` time due to evaluating `enum.Flag` bitmasks before suffix matching across a linear scan of `RULES`. Grouping `RULES` by `match_suffix[-1]` and short-circuiting with `str.endswith()` first cut `scan()` function calls by 96.5% (36.45M → 1.27M). Output and BFS ordering remain identical on `RULES` and all valid custom tables (verified via differential testing against a linear reference oracle), with one stricter validation rule: custom tables containing an empty `match_suffix` now raise `ValueError`.
 
 Cold load remains ~3.9–4.1 s per CLI invocation because `JMdict_e` XML is parsed on startup (SQLite persistence is planned for `v0.2`). See [`benchmarks/README.md`](benchmarks/README.md) for pre-measurement hypotheses, full `cProfile` findings, and the ablation study across all four tested variants.
 

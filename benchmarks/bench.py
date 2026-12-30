@@ -121,15 +121,6 @@ def _read_dict_metadata(path: Path) -> DictMetadata:
     )
 
 
-def _percentile(values: Sequence[float], fraction: float) -> float:
-    ordered = sorted(values)
-    if not ordered:
-        return 0.0
-    idx = round((len(ordered) - 1) * fraction)
-    idx = max(0, min(len(ordered) - 1, idx))
-    return ordered[idx]
-
-
 def _time_rounds(
     fn: Callable[[], None],
     *,
@@ -203,9 +194,9 @@ def _run_benchmarks(config: BenchConfig) -> None:
 
     deinflect_samples = _time_rounds(_deinflect_round, rounds=config.rounds)
     deinflect_med = statistics.median(deinflect_samples)
-    deinflect_p95 = _percentile(deinflect_samples, 0.95)
     deinflect_us = (deinflect_med / deinflect_calls_per_round) * 1_000_000
-    deinflect_p95_us = (deinflect_p95 / deinflect_calls_per_round) * 1_000_000
+    deinflect_min_us = (min(deinflect_samples) / deinflect_calls_per_round) * 1_000_000
+    deinflect_max_us = (max(deinflect_samples) / deinflect_calls_per_round) * 1_000_000
     deinflect_rate = deinflect_calls_per_round / deinflect_med
 
     print(
@@ -214,7 +205,8 @@ def _run_benchmarks(config: BenchConfig) -> None:
         f"{config.rounds} rounds) ==="
     )
     print(
-        f"Median:      {deinflect_us:.2f} us/call (p95: {deinflect_p95_us:.2f} us/call)"
+        f"Round mean:  {deinflect_us:.2f} us/call median "
+        f"(min-max: {deinflect_min_us:.2f}-{deinflect_max_us:.2f} us/call)"
     )
     print(f"Throughput:  {deinflect_rate:,.0f} calls/s")
 
@@ -228,9 +220,9 @@ def _run_benchmarks(config: BenchConfig) -> None:
 
     resolve_samples = _time_rounds(_resolve_round, rounds=config.rounds)
     resolve_med = statistics.median(resolve_samples)
-    resolve_p95 = _percentile(resolve_samples, 0.95)
     resolve_us = (resolve_med / resolve_calls_per_round) * 1_000_000
-    resolve_p95_us = (resolve_p95 / resolve_calls_per_round) * 1_000_000
+    resolve_min_us = (min(resolve_samples) / resolve_calls_per_round) * 1_000_000
+    resolve_max_us = (max(resolve_samples) / resolve_calls_per_round) * 1_000_000
     resolve_rate = resolve_calls_per_round / resolve_med
 
     print(
@@ -239,7 +231,8 @@ def _run_benchmarks(config: BenchConfig) -> None:
         f"{config.rounds} rounds) ==="
     )
     print(
-        f"Median:      {resolve_us:.2f} us/lookup (p95: {resolve_p95_us:.2f} us/lookup)"
+        f"Round mean:  {resolve_us:.2f} us/lookup median "
+        f"(min-max: {resolve_min_us:.2f}-{resolve_max_us:.2f} us/lookup)"
     )
     print(f"Throughput:  {resolve_rate:,.0f} lookups/s")
 
@@ -255,9 +248,9 @@ def _run_benchmarks(config: BenchConfig) -> None:
 
     scan_samples = _time_rounds(_scan_round, rounds=config.rounds)
     scan_med = statistics.median(scan_samples)
-    scan_p95 = _percentile(scan_samples, 0.95)
     scan_ms_sentence = (scan_med / sentences_per_round) * 1_000
-    scan_p95_ms_sentence = (scan_p95 / sentences_per_round) * 1_000
+    scan_min_ms = (min(scan_samples) / sentences_per_round) * 1_000
+    scan_max_ms = (max(scan_samples) / sentences_per_round) * 1_000
     scan_chars_per_s = chars_per_round / scan_med
 
     print(
@@ -266,8 +259,8 @@ def _run_benchmarks(config: BenchConfig) -> None:
         f"{config.rounds} rounds) ==="
     )
     print(
-        f"Median:      {scan_ms_sentence:.2f} ms/sentence "
-        f"(p95: {scan_p95_ms_sentence:.2f} ms/sentence)"
+        f"Round mean:  {scan_ms_sentence:.2f} ms/sentence median "
+        f"(min-max: {scan_min_ms:.2f}-{scan_max_ms:.2f} ms/sentence)"
     )
     print(f"Throughput:  {scan_chars_per_s:,.0f} chars/s")
     print(f"Final RSS:   {_peak_rss_mib():.1f} MiB")
